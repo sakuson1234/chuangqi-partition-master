@@ -80,8 +80,8 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 }
 @media print{#actions,#empty{display:none}}
 #scan{width:min(460px,95vw);max-height:94dvh;overflow:auto}#scan input{max-width:100%;font-size:16px}#scan input:not([type=checkbox]){width:100%;padding:9px}#scan #pickup{width:55%}#scanInfo{color:#08746a;font-weight:bold;overflow-wrap:anywhere}#recognize,#scanOpen{background:#087d72;color:white}#scan button[hidden]{display:none}
-#overlay{width:96vw;max-width:1600px;height:94vh;max-height:96vh;padding:16px}#overlay[open]{display:flex;flex-direction:column;gap:9px}.mapTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px}.mapTools input{width:auto;vertical-align:middle}.mapTools input[type=range]{width:85px}.mapTools input[type=number]{width:68px;padding:4px}.mapTools button,.mapTools select{font-size:14px;padding:7px;border-radius:7px}.mapTools select{background:white;color:#18334a}#exportMap{background:#087d72;color:white}#mapNote{margin:0;font-size:13px}#mapArea{flex:1;min-height:230px;display:grid;place-items:center;background:#dce5e9;overflow:auto}#mapCanvas{display:block;max-width:100%;max-height:100%;touch-action:none;cursor:crosshair;background:white;box-shadow:0 1px 7px #1233}#mapArea{grid-template: minmax(0,1fr) / minmax(0,1fr)}#overlay button[hidden],#forgetAI[hidden],#openMap[hidden]{display:none}#scan #learnAI{width:auto}#learnStatus{font-size:12px;color:#087d72}</style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V23.2</small></header>
+#overlay{width:96vw;max-width:1600px;height:94vh;max-height:96vh;padding:16px}#overlay[open]{display:flex;flex-direction:column;gap:9px}.mapTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px}.mapTools input{width:auto;vertical-align:middle}.mapTools input[type=range]{width:85px}.mapTools input[type=number]{width:68px;padding:4px}.mapTools button,.mapTools select{font-size:14px;padding:7px;border-radius:7px}.mapTools select{background:white;color:#18334a}#exportMap{background:#087d72;color:white}#mapNote{margin:0;font-size:13px}#mapArea{flex:1;min-height:230px;display:grid;place-items:center;background:#dce5e9;overflow:auto}#mapCanvas{display:block;max-width:100%;max-height:100%;touch-action:none;cursor:crosshair;background:white;box-shadow:0 1px 7px #1233}#mapArea{grid-template: minmax(0,1fr) / minmax(0,1fr)}#overlay button[hidden],#forgetAI[hidden],#openMap[hidden]{display:none}#scan #learnAI{width:auto}#learnStatus{font-size:12px;color:#087d72}#scan [hidden]{display:none!important}</style>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V24</small></header>
 <dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
@@ -98,8 +98,8 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 <p id="mapNote">請核對套繪位置。舊線遮罩依 AI 定位，可用還原底圖補回誤擦的牆線。下載前請先確認尺寸。</p>
 <div id="mapArea"><canvas id="mapCanvas"></canvas></div>
 </dialog><dialog id="scan"><section><strong>AI 屏風辨識</strong><button id="scanClose">關閉</button></section>
-<p>首次使用請輸入密碼。每台裝置每天可送出 10 次，取圖不計次。</p>
-<input id="scanPin" type="password" inputmode="numeric" maxlength="8" placeholder="AI 密碼（已登入可留空）">
+<p>首次使用請登入。一般權限每日 10 次，進階權限不限每日次數。取圖不計次。</p>
+<input id="scanPin" type="password" inputmode="text" autocapitalize="off" spellcheck="false" maxlength="10" placeholder="AI 密碼（英文區分大小寫）"><section><button id="signinAI">登入並記住</button><button id="signoutAI" hidden>登出此瀏覽器</button><small id="accessAI" role="status"></small></section>
 <p><input type="file" id="photo" accept="image/*"></p>
 <label><input type="checkbox" id="relay"> 產生手機接續碼（保留 24 小時）</label>
 <p><button id="recognize">上傳至 OpenAI 辨識</button></p>
@@ -768,9 +768,32 @@ if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>draw()).observe(el
 showCards();window.onresize=()=>{showCards();draw()};draw('新增屏風預設 70 cm，點數字即可改尺寸');
 const scanBox=el('scan'),info=el('scanInfo'),mobileUI=matchMedia('(pointer:coarse) and (max-width:730px), (pointer:coarse) and (max-height:550px)')
 el('relay').checked=mobileUI.matches
-el('scanOpen').onclick=()=>scanBox.showModal()
+function sessionUI(data){
+ el('signoutAI').hidden=!data.logged
+ el('scanPin').hidden=el('signinAI').hidden=!!data.logged
+ el('accessAI').textContent=data.logged?(data.unlimited?'已記住此瀏覽器 · 每日不限次':'已登入 · 每日 10 次'):'尚未登入'
+}
+async function sessionAI(action='session',login=false){
+ const device=localStorage.cqDevice||(localStorage.cqDevice=crypto.randomUUID())
+ const pin=login?el('scanPin').value:''
+ if(login&&!pin){el('scanPin').focus();return}
+ el('signinAI').disabled=el('signoutAI').disabled=true
+ try{
+ const resp=await fetch('https://chuangqi-partition-ai.sakuson1234.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,device,pin})})
+ const data=await resp.json()
+ if(!resp.ok){if(resp.status===401)sessionUI({});if(login||resp.status!==401)el('accessAI').textContent=data.error;return}
+ el('scanPin').value='';sessionUI(data)
+ if(action==='logout'){resultAI=null;aiPhoto=null;el('photo').value=el('pickup').value=info.textContent='';el('addScan').hidden=true}
+ }catch{el('accessAI').textContent='無法確認登入狀態，請稍後再試'}
+ finally{el('signinAI').disabled=el('signoutAI').disabled=false}
+}
+el('signinAI').onclick=()=>sessionAI('session',true)
+el('scanPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('signinAI').click()}}
+el('signoutAI').onclick=()=>sessionAI('logout')
+function openScan(){scanBox.showModal();if(localStorage.cqDevice)sessionAI();else sessionUI({})}
+el('scanOpen').onclick=openScan
 el('scanClose').onclick=()=>scanBox.close()
-if(mobileUI.matches)scanBox.showModal()
+if(mobileUI.matches)openScan()
 let resultAI
 async function photoData(){
  const f=el('photo').files[0]
@@ -790,8 +813,9 @@ async function requestAI(get){
  const data=get?{code}:{image:await photoData(),background:true,mobile:el('relay').checked}
  const resp=await fetch('https://chuangqi-partition-ai.sakuson1234.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,device,pin:el('scanPin').value})})
  const res=await resp.json()
+ if(resp.status===401)sessionUI({})
  if(!resp.ok)throw Error(res.error||'服務暫時無法使用')
- el('scanPin').value=''
+ el('scanPin').value='';sessionAI()
  if(res.code){info.textContent='接續碼　'+res.code+'　請於 24 小時內在電腦取圖';return}
  aiPhoto=res.image||data.image;resultAI=res.stations
  info.textContent='已參考 '+(res.examples||0)+' 筆同組案例。辨識到 '+resultAI.length+' 款。加入後會自動儲存目前圖面，請逐張核對。 '+res.notes
