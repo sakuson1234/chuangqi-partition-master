@@ -81,7 +81,7 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 @media print{#actions,#empty{display:none}}
 #scan{width:min(460px,95vw);max-height:94dvh;overflow:auto}#scan input{max-width:100%;font-size:16px}#scan input:not([type=checkbox]){width:100%;padding:9px}#scan #pickup{width:55%}#scanInfo{color:#08746a;font-weight:bold;overflow-wrap:anywhere}#recognize,#scanOpen{background:#087d72;color:white}#scan button[hidden]{display:none}
 </style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V21</small></header>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V22</small></header>
 <dialog id="scan"><section><strong>AI 屏風辨識</strong><button id="scanClose">關閉</button></section>
 <p>首次使用請輸入密碼。每台裝置每天可送出 10 次，取圖不計次。</p>
 <input id="scanPin" type="password" inputmode="numeric" maxlength="8" placeholder="AI 密碼（已登入可留空）">
@@ -96,11 +96,11 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 <article id="drawing"><section><b id="planTitle">平面配置圖</b><small>● 綠圈為目前位置　／　單位 cm</small></section>
 <div id="surface"><div id="empty"><div id="start"><b>起始屏風方向</b><p><button onclick="move(0,false,true)">┃ 直向</button><button onclick="move(1,false,true)">━ 橫向</button></p></div></div>
 <svg hidden id="plan" xmlns="http://www.w3.org/2000/svg" aria-label="屏風配置圖"></svg>
-</div><div id="copyHelp" hidden></div>
+</div><button id="merge" hidden></button><div id="copyHelp" hidden></div>
 <footer><span id="status" role="status"></span><small>左鍵拖接點複製，框選後右鍵鏡像</small></footer></article>
 
 <div id="controls"><article id="actions">
-<section><button id="undo" disabled title="Ctrl + Z">返回上一步</button><button id="clearAll">清空圖面</button><button id="editQty" hidden>修改組數</button><button id="saveStation">儲存此工作站</button><button onclick="print()">列印 / PDF</button></section>
+<section><button id="white">下載白底圖</button><button id="undo" disabled title="Ctrl + Z">返回上一步</button><button id="clearAll">清空圖面</button><button id="editQty" hidden>修改組數</button><button id="saveStation">儲存此工作站</button><button onclick="print()">列印 / PDF</button></section>
 
 
 <div id="editor" hidden><form id="editForm"><label>選取屏風 <input id="lengthEdit" type="text" inputmode="decimal" autocomplete="off" required> cm</label>
@@ -130,7 +130,50 @@ function links(n){
  }
  return out
 }
-function radius(n){const e=links(n);return (e[0]||e[2])&&(e[1]||e[3])?15:0}
+function seam(n){
+ if(n.join!==0&&n.join!==1)return null
+ const e=links(n),i=n.join
+ return e[i]&&e[i+2]?[e[i],e[i+2]]:null
+}
+function mergedAt(p){return [p.a,p.b].find(n=>n.join===p.d%2&&seam(n))}
+function mergeTarget(){
+ if(!boxing||chosen.length!==2||chosen.some(p=>p.l!==700))return
+ const [p,q]=chosen,n=[p.a,p.b].find(t=>t===q.a||t===q.b)
+ if(n&&p.d%2===q.d%2&&!mergedAt(p)&&!mergedAt(q)&&!seam(n))return n
+}
+function physical(edges,pts){
+ const out=[],skip=new Set()
+ for(const p of edges){
+ if(skip.has(p))continue
+ const n=[p.a,p.b].find(k=>(pts?pts[k]:k).join===p.d%2)
+ const q=n===undefined?null:edges.find(e=>e!==p&&e.d%2===p.d%2&&(e.a===n||e.b===n))
+ if(!q){out.push({...p,index:edges.indexOf(p)});continue}
+ skip.add(q)
+ out.push({a:p.a===n?p.b:p.a,b:q.a===n?q.b:q.a,d:p.a===n?opposite(p.d):p.d,l:p.l+q.l,index:edges.indexOf(p)})
+ }
+ return out
+}
+el('merge').onclick=()=>{
+ const n=mergeTarget();if(!n)return
+ checkpoint();n.join=chosen[0].d%2;layout()
+ if(!fitsJoints()){delete n.join;layout();backup.pop();draw('合併後尺寸衝突，已保留原圖');return}
+ stopBox();cursor=n;draw('已合併，垂直接觸的屏風尾端各計一條飾條')
+}
+el('white').onclick=()=>{
+ if(!parts.length||!commitPanel())return
+ const svg=el('plan').cloneNode(true)
+ svg.querySelectorAll('circle,[class*="ghost"]').forEach(n=>n.remove())
+ svg.removeAttribute('class');svg.removeAttribute('id')
+ const [x,y,w,h]=svg.getAttribute('viewBox').split(' ').map(Number)
+ svg.setAttribute('width',2400);svg.setAttribute('height',Math.round(2400*h/w))
+ const rect=document.createElementNS('http://www.w3.org/2000/svg','rect')
+ for(const [k,v] of Object.entries({x,y,width:w,height:h,fill:'white'}))rect.setAttribute(k,v)
+ svg.prepend(rect)
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}))
+ a.download='屏風配置圖.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function radius(n){if(seam(n))return 0;const e=links(n);return (e[0]||e[2])&&(e[1]||e[3])?15:0}
 function nodes(){return [...new Set([cursor,...parts.flatMap(p=>[p.a,p.b])])]}
 function layout(){
  const seen=new Set();
@@ -145,7 +188,7 @@ function layout(){
   })
  }
 }
-function locationText(){return radius(cursor)?'轉柱':links(cursor).filter(Boolean).length>1?'接縫':'端點'}
+function locationText(){return seam(cursor)?'無柱中接':radius(cursor)?'轉柱':links(cursor).filter(Boolean).length>1?'接縫':'端點'}
 let selected=null,commitPanel=()=>true;
 function endPanel(){
  selected=null;commitPanel=()=>true;el('editor').hidden=true
@@ -191,6 +234,7 @@ function move(d,del=false,start=false){
   else{
    if(!commitPanel())return;
    cursor=d===p.d?p.b:p.a;
+   if(cursor===mergedAt(p))cursor=links(cursor)[d].to;
    const next=links(cursor)[d];
    if(next&&!radius(cursor)){edit(parts.indexOf(next.p));return}
    draw('已移至'+locationText());return
@@ -202,7 +246,9 @@ function move(d,del=false,start=false){
   if(!edge){draw('這個方向沒有可刪除的屏風');return}
   checkpoint();
   const count=parts.length;
-  parts=parts.filter(p=>p!==edge.p);
+  const joint=mergedAt(edge.p),delSet=joint?seam(joint).map(e=>e.p):[edge.p];
+  if(joint)delete joint.join;
+  parts=parts.filter(p=>!delSet.includes(p));
   if(parts.length){
    const keep=connected(parts[0].a,parts);
    parts=parts.filter(p=>keep.has(p.a));
@@ -244,12 +290,14 @@ function edit(i){
  let group=reachable(false);
  if(group.has(panel.a))group=reachable(true);
  const affected=parts.filter(p=>group.has(p.a)!==group.has(p.b));
- input.value=panel.l/10;
+ const center=mergedAt(panel),pair=center&&seam(center).map(e=>e.p),total=center?pair[0].l+pair[1].l:panel.l;
+ input.value=total/10;
  function preview(){
-  const delta=Math.round(Number(input.value)*10)-panel.l;
+  const wanted=Math.round(Number(input.value)*10)
+  const delta=center?(pair[0]===panel?Math.floor(wanted/2):Math.ceil(wanted/2))-panel.l:wanted-total;
   const shift=delta*Math.sign(panel.b[axis]-panel.a[axis]);
   const values=affected.map(p=>p.l+shift*(group.has(p.b)?1:-1)*Math.sign(p.b[axis]-p.a[axis]));
-  const bad=!/^\d+(?:\.\d)?$/.test(input.value)||values.some(v=>!Number.isSafeInteger(v)||v<=60);
+  const bad=!/^\d+(?:\.\d)?$/.test(input.value)||(center&&wanted<122)||values.some(v=>!Number.isSafeInteger(v)||v<=60);
   input.setCustomValidity(bad?'請輸入大於 6 cm 的長度，最多一位小數，連動後每片也須大於 6 cm':'');
   el('notice').textContent=affected.length===1?'直接輸入數字，沿屏風按方向鍵套用並移動。':'為保持封閉配置，將同步調整 '+affected.length+' 片（含選取片）至 '+values.map(v=>v/10).join('、')+' cm。';
   return values
@@ -259,8 +307,10 @@ function edit(i){
  if(cursor!==panel.a&&cursor!==panel.b)cursor=panel.a;
  commitPanel=()=>{
   const values=preview();if(!input.reportValidity()){input.focus();return false}
-  if(values.some((v,j)=>v!==affected[j].l))checkpoint();
-  affected.forEach((p,j)=>p.l=values[j]);layout();endPanel();draw('屏風長度 '+panel.l/10+' cm');return true
+  if((center&&Number(input.value)*10!==total)||values.some((v,j)=>v!==affected[j].l))checkpoint();
+  affected.forEach((p,j)=>p.l=values[j]);
+  if(center){const v=Math.round(Number(input.value)*10);pair[0].l=Math.floor(v/2);pair[1].l=v-pair[0].l}
+  layout();endPanel();draw('屏風長度 '+Number(input.value)+' cm');return true
  };
  el('editForm').onsubmit=e=>{e.preventDefault();commitPanel()};
  dialog.hidden=false;draw('已選取第 '+(i+1)+' 片，Esc 取消');
@@ -307,7 +357,7 @@ function showCards(){
   const height=Math.max(62,Math.ceil(h*k+40));
   const px=n=>(width-w*k)/2+(n.x-x)*k,py=n=>(height-h*k)/2+(n.y-y)*k;
   const used=[],tags=[];
-  const lines=s.edges.map(e=>{
+  const lines=physical(s.edges,s.points).map(e=>{
    const a=s.points[e.a],b=s.points[e.b];
    const u=px(a),v=py(a),r=px(b),t=py(b);
    used.push([(u+r)/2,(v+t)/2,Math.abs(u-r)/2+1.5,Math.abs(v-t)/2+1.5]);
@@ -367,7 +417,7 @@ function prepareSave(){
 function writeStation(index,qty){
  const points=nodes(),ids=new Map(points.map((n,i)=>[n,i]));
  const edges=parts.map(p=>({a:ids.get(p.a),b:ids.get(p.b),d:p.d,l:p.l}));
- saved[index]={points:points.map(({x,y})=>({x,y})),edges,qty,posts:points.filter(n=>radius(n)).length};
+ saved[index]={points:points.map(({x,y,join})=>({x,y,join})),edges,qty,posts:points.filter(n=>radius(n)).length};
  persist()
 }
 function finishSave(qty){
@@ -401,10 +451,10 @@ function draw(msg){
    shape+='<rect x="'+(n.x-15)+'" y="'+(n.y-15)+'" width="30" height="30" fill="#b5dcd4"/>'
   }
  }
- for(const {a:from,d,l} of parts){
+ for(const {a:from,d,l,index} of physical(parts)){
   const [a,b]=dirs[d],x=from.x+a*radius(from),y=from.y+b*radius(from);
-  shape+='<g data-part="'+labels.length+'" transform="translate('+x+' '+y+') rotate('+((d-1)*90)+')"><title>'+l/10+' cm</title><path d="M0 0H'+l+'" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><rect y="-15" width="'+l+'" height="30"/><path d="M30 -15v30 M'+(l-30)+' -15v30"/></g>';
-  labels.push([x+a*l/2,y+b*l/2,l/10,b]);
+  shape+='<g data-part="'+index+'" transform="translate('+x+' '+y+') rotate('+((d-1)*90)+')"><title>'+l/10+' cm</title><path d="M0 0H'+l+'" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><rect y="-15" width="'+l+'" height="30"/><path d="M30 -15v30 M'+(l-30)+' -15v30"/></g>';
+  labels.push([x+a*l/2,y+b*l/2,l/10,b,index]);
   
  }
  const svg=el('plan'),w=svg.clientWidth||800,height=svg.clientHeight||400;
@@ -416,7 +466,7 @@ function draw(msg){
  const font=Math.max(8,Math.min(10,w/106,height/43));
  const occupied=labels.map(([cx,cy,n,v])=>[cx/scale,cy/scale,v?3:n*5/scale+2,v?n*5/scale+2:3]);
  occupied.push([x/scale,y/scale,8,8]);
- function dimension([cx,cy,n,v],i){
+ function dimension([cx,cy,n,v,i]){
   const digits=String(n).length;
   for(let f=Math.min(font,Math.max(8,n*10/scale/(digits*.6+.6)));f>=7.9;f-=1){
    const rx=digits*f*.30+1,ry=f*.51+1;
@@ -447,6 +497,8 @@ function draw(msg){
  el('planTitle').textContent=editing<0?'平面配置圖':'編輯工作站 '+(editing+1)+' × '+saved[editing].qty+' 組';
  el('undo').disabled=!backup;
  svg.classList.toggle('boxing',boxing);
+ el('merge').hidden=!mergeTarget();el('white').disabled=!parts.length||boxing;
+ if(mergeTarget())el('merge').textContent='合併為 '+(chosen[0].l+chosen[1].l)/10+' cm';
  el('copyHelp').hidden=!boxing;
  if(boxing){
   el('copyHelp').textContent='已選 '+chosen.length+' 片。左鍵拖接點複製，右鍵點選區上、下、左、右側向外鏡像。Esc 取消。';
@@ -463,16 +515,17 @@ function draw(msg){
  el('billTitle').textContent=saved.length?'拆料合計'+(parts.length?'（含目前畫布 × '+(editing<0?1:saved[editing].qty)+' 組）':'（已儲存）'):'拆料明細';
  const counts=new Map();
  let posts=0,straight=0,attached=0,ends=0,faces=0;
- function tally(edges,qty){
+ function tally(edges,qty,pts){
   const joints=new Map();
-  for(const {a,b,d,l} of edges){
+  for(const {a,b,d,l} of physical(edges,pts)){
    counts.set(l,(counts.get(l)||0)+qty);
    for(const [key,dir] of [[a,d],[b,opposite(d)]]){
     if(!joints.has(key))joints.set(key,new Set());
     joints.get(key).add(dir)
    }
   }
-  for(const sides of joints.values()){
+  for(const [k,sides] of joints){
+   if((pts?pts[k]:k).join!=null){ends+=sides.size*qty;continue}
    const n=sides.size;
    if(n===1)ends+=qty;
    else if(n===2&&sides.has(opposite(sides.values().next().value)))straight+=qty;
@@ -480,7 +533,7 @@ function draw(msg){
   }
  }
  tally(parts,editing<0?1:saved[editing].qty);
- saved.forEach((s,i)=>{if(i!==editing)tally(s.edges,s.qty)});
+ saved.forEach((s,i)=>{if(i!==editing)tally(s.edges,s.qty,s.points)});
  bill=[...counts].map(([l,n])=>['屏風',l/10,n,'片']);
  if(posts)bill.push(['2.5公分轉柱','—',posts,'支']);
  if(straight+attached)bill.push(['連接條','—',straight+attached,'條']);
@@ -626,7 +679,7 @@ function tryJoin(a,t,source=chosen,shared=[ [a,t] ]){
      if(existing.p.l!==p.l||(map.has(other)&&map.get(other)!==existing.to)){ok=false;break}
      map.set(other,existing.to);result.add(existing.p)
     }else{
-     const to=map.get(other)||{};
+     const to=map.get(other)||{join:other.join};
      if(links(to)[opposite(dir)]){ok=false;break}
      map.set(other,to);
      const copy={a:dest,b:to,d:dir,l:p.l};parts.push(copy);result.add(copy)
@@ -741,6 +794,12 @@ el('addScan').onclick=()=>{
  sides.add(side)}
  return {a:point(a),b:point(b),l:Math.round(l*10),d}
  })
+ for(const id of station.noPost||[]){
+ const n=map.get(id);if(!n)throw Error()
+ const sides=links(n)
+ if(sides.filter(Boolean).length!==3)throw Error()
+ n.join=sides[0]&&sides[2]?0:1
+ }
  cursor=parts[0].a;cursor.x=cursor.y=0;layout()
  if(!fitsJoints()||!nodes().every(n=>Number.isFinite(n.x+n.y)))throw Error()
  ready.push({parts,cursor,qty:station.qty})
