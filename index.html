@@ -105,7 +105,7 @@ html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,
 .phone #scanPin{margin-top:18px}
 .phone #scan:not(.signed) .uploadOnly,.phone #scan.signed #loginHelp{display:none}
 </style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V25</small></header>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V26</small></header>
 <dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
@@ -129,7 +129,7 @@ html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,
 <p class="uploadOnly"><button id="recognize">上傳至 OpenAI 辨識</button></p>
 <small hidden id="phoneTip" class="uploadOnly">圖片將送至 OpenAI 辨識，雲端保留 24 小時。請在電腦使用同組密碼取圖。</small><p class="deskOnly"><label><input type="checkbox" id="learnAI" checked> 核對後按「儲存」供同組 AI 參考</label><br><small>只記錄尺寸與接法，保留最近 60 筆。手機接續會在雲端暫存原圖 24 小時，同密碼組可用代碼取圖。電腦底圖保存在此瀏覽器。</small></p><hr><p class="deskOnly">電腦接續 · 請使用與手機相同的密碼組別</p>
 <input id="pickup" inputmode="numeric" maxlength="4" placeholder="四位數代碼"><button id="retrieve">取圖</button>
-<p id="scanInfo" role="status"></p><button id="addScan" hidden>加入工作站並核對尺寸</button>
+<div id="regionTools" hidden><small>拖曳框選辨識區，紅橘線為 AI 判讀的屏風。</small> <button id="allArea">全圖</button></div><canvas hidden id="scanPreview" style="width:100%;height:auto;touch-action:none;cursor:crosshair"></canvas><p id="scanInfo" role="status"></p><button id="addScan" hidden>加入工作站並核對尺寸</button>
 </dialog>
 <main>
 <article id="drawing"><section><b id="planTitle">平面配置圖</b><small>● 綠圈為目前位置　／　單位 cm</small></section>
@@ -358,6 +358,30 @@ function edit(i){
 const storageKey='cq.stations.v1';
 let saved=[],editing=-1;
 try{saved=JSON.parse(localStorage.getItem(storageKey)||'[]')}catch{el('storageWarning').hidden=false}
+function planKey(s){
+ const x=Math.min(...s.points.map(p=>p.x)),y=Math.min(...s.points.map(p=>p.y))
+ const coord=i=>{const p=s.points[i];return [p.x-x,p.y-y,p.join??'-'].join(',')}
+ return s.edges.map(e=>[coord(e.a),coord(e.b)].sort().join('/')+':'+e.l).sort().join(';')
+}
+function combinePlans(start){
+ const seen=new Map()
+ for(let i=start;i<saved.length;i++){
+ const s=saved[i],p=s.paper
+ if(!p?.id||p.confirmed||!s.edges.length)continue
+ const key=p.id+'|'+planKey(s),parent=seen.get(key)
+ if(!parent){seen.set(key,s);continue}
+ if(parent.qty+s.qty>999999)continue
+ const extras=parent.paper.copies??=[]
+ const {copies=[],...placement}=p
+ const delta=k=>Math.min(...parent.points.map(n=>n[k]))-Math.min(...s.points.map(n=>n[k]))
+ for(const t of [placement,...copies]){
+ if(!t.trace?.length)continue
+ t.shift=[(t.shift?.[0]||0)+delta('x'),(t.shift?.[1]||0)+delta('y')]
+ extras.push(t)
+ }
+ parent.qty+=s.qty;saved.splice(i--,1)
+ }
+}
 function persist(){
  try{localStorage.setItem(storageKey,JSON.stringify(saved));el('storageWarning').hidden=true}
  catch{el('storageWarning').hidden=false}
@@ -789,7 +813,7 @@ function previewAt(e){
 }
 el('csv').onclick=()=>{if(!commitPanel())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff品項,長度(cm),數量,單位\r\n'+bill.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));a.download='屏風拆料.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>draw()).observe(el('surface'));
-showCards();window.onresize=()=>{showCards();draw()};draw('新增屏風預設 70 cm，點數字即可改尺寸');
+combinePlans(0);showCards();window.onresize=()=>{showCards();draw()};draw('新增屏風預設 70 cm，點數字即可改尺寸');
 const scanBox=el('scan'),info=el('scanInfo'),phone=/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)||navigator.userAgentData?.mobile===true||matchMedia('(pointer:coarse) and (max-width:730px), (pointer:coarse) and (max-height:550px)').matches
 el('relay').checked=phone
 if(phone){
@@ -816,9 +840,9 @@ async function sessionAI(action='session',login=false){
  try{
  const resp=await fetch('https://chuangqi-partition-ai.sakuson1234.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,device,pin})})
  const data=await resp.json()
- if(!resp.ok){if(resp.status===401)sessionUI({});if(login||resp.status!==401)el('accessAI').textContent=data.error;return}
+ if(!resp.ok){ if(resp.status===401)sessionUI({});if(login||resp.status!==401)el('accessAI').textContent=data.error;return}
  el('scanPin').value='';sessionUI(data)
- if(action==='logout'){resultAI=null;aiPhoto=null;el('photo').value=el('pickup').value=info.textContent='';el('addScan').hidden=true}
+ if(action==='logout'){resultAI=null;aiPhoto=null;el('photo').value=el('pickup').value=info.textContent='';rawPlan=focusRect=null;preview.hidden=el('regionTools').hidden=true;planReady=null;el('addScan').hidden=true}
  }catch{el('accessAI').textContent='無法確認登入狀態，請稍後再試'}
  finally{el('signinAI').disabled=el('signoutAI').disabled=false}
 }
@@ -830,26 +854,113 @@ el('scanOpen').onclick=openScan
 el('scanClose').onclick=()=>scanBox.close()
 if(phone)openScan()
 let resultAI
-async function photoData(){
- const f=el('photo').files[0]
- if(!f)throw Error('請先選圖')
+function inspectPlan(c){
+ const w=c.width,h=c.height,ctx=c.getContext('2d'),pix=ctx.getImageData(0,0,w,h).data
+ let x0=w,y0=h,x1=0,y1=0,red=0
+ const cells=new Set()
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const i=4*(y*w+x),r=pix[i],g=pix[i+1],b=pix[i+2]
+ if(r>145&&r-g>65&&r-b>65){
+ red++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)
+ cells.add(Math.floor(x*30/w)+30*Math.floor(y*30/h))
+ }
+ }
+ const ring=red>(w+h)*.22&&red<w*h*.07&&cells.size>=12&&x1-x0>w*.09&&y1-y0>h*.08
+ const small=document.createElement('canvas')
+ small.width=384;small.height=384
+ const sc=small.getContext('2d');sc.drawImage(c,0,0,384,384)
+ const p=sc.getImageData(0,0,384,384).data
+ let changes=0,peaks=0,spread=new Set()
+ for(let y=1;y<384;y++){
+ let switches=0
+ for(let x=1;x<384;x++){
+ const i=(y*384+x)*4
+ if(Math.abs(p[i]-p[i-4])>38||Math.abs(p[i]-p[i-1536])>38){
+ changes++;switches++;spread.add((x>>5)+12*(y>>5))
+ }
+ }
+ if(switches>24)peaks++
+ }
+ const complex=ring||changes>4800||peaks>42||spread.size>68
+ if(!ring)return {complex}
+ const pad=Math.ceil(Math.min(w,h)*.01)
+ const x=Math.max(0,x0-pad),y=Math.max(0,y0-pad),a=Math.min(w,x1+pad+1)-x,b=Math.min(h,y1+pad+1)-y
+ return {complex,box:[x/w,y/h,a/w,b/h]}
+}
+let rawPlan,focusRect
+const preview=el('scanPreview')
+function previewPhoto(result){
+ if(!rawPlan||phone)return
+ const w=rawPlan.width,h=rawPlan.height
+ preview.width=w;preview.height=h;preview.hidden=false
+ const c=preview.getContext('2d');c.drawImage(rawPlan,0,0)
+ if(focusRect&&!result){
+ const [x,y,a,b]=focusRect
+ c.fillStyle='#08283e88';c.beginPath();c.rect(0,0,w,h);c.rect(x*w,y*h,a*w,b*h);c.fill('evenodd')
+ c.strokeStyle='#00cf9e';c.lineWidth=w/280;c.strokeRect(x*w,y*h,a*w,b*h)
+ }
+ if(result)for(const s of result){
+ c.strokeStyle='#ef3c12';c.lineWidth=Math.max(3,w/300)
+ for(const e of s.edges){
+ c.beginPath();c.moveTo(e.x1*w/1000,e.y1*h/1000);c.lineTo(e.x2*w/1000,e.y2*h/1000);c.stroke()
+ }
+ }
+}
+let loadSeq=0,planReady
+async function loadPhoto(){
+ const seq=++loadSeq,f=el('photo').files[0]
+ rawPlan=focusRect=null;preview.hidden=true;el('addScan').hidden=true
+ if(!f)return
  const img=await createImageBitmap(f),c=document.createElement('canvas'),k=Math.min(1,2048/Math.max(img.width,img.height))
  c.width=img.width*k;c.height=img.height*k
  const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);img.close()
- return c.toDataURL('image/jpeg',.9)
+ if(seq!==loadSeq)return
+ rawPlan=c;focusRect=inspectPlan(c).box
+ if(!phone){el('regionTools').hidden=false;previewPhoto();info.textContent=focusRect?'已偵測紅圈，綠框為辨識區。':'可直接辨識全圖，或拖曳框選範圍。'}
+}
+el('photo').onchange=()=>{info.textContent='';el('recognize').disabled=!el('photo').files.length;planReady=loadPhoto().catch(()=>{info.textContent='無法讀取圖片，請改用 JPG 或 PNG'})}
+let dragFrom
+function ratioXY(e){const r=preview.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(x=>Math.max(0,Math.min(1,x)))}
+preview.onpointerdown=e=>{if(!el('photo').files.length||el('recognize').disabled)return;preview.setPointerCapture(e.pointerId);dragFrom=ratioXY(e)}
+preview.onpointermove=e=>{
+ if(!dragFrom)return
+ const [a,b]=dragFrom,[x,y]=ratioXY(e)
+ if(Math.abs(a-x)<.03||Math.abs(b-y)<.03)return
+ focusRect=[Math.min(a,x),Math.min(b,y),Math.abs(a-x),Math.abs(b-y)]
+ el('addScan').hidden=true;previewPhoto();info.textContent='已選定綠框範圍，請重新辨識。'
+}
+preview.onpointerup=preview.onpointercancel=()=>{dragFrom=null}
+el('allArea').onclick=()=>{focusRect=null;previewPhoto();el('addScan').hidden=true;info.textContent='已選擇全圖。'}
+async function photoData(){
+ if(!el('photo').files.length)throw Error('請先選圖')
+ if(!planReady)planReady=loadPhoto()
+ await planReady
+ if(!rawPlan)throw Error('請重新選圖')
+ const complex=inspectPlan(rawPlan).complex,box=focusRect,relay=phone||el('relay').checked
+ const original=rawPlan.toDataURL('image/jpeg',.89)
+ if(!box)return {image:original,complex}
+ const [x,y,w,h]=box,c=document.createElement('canvas')
+ c.width=Math.round(w*rawPlan.width);c.height=Math.round(h*rawPlan.height)
+ c.getContext('2d').drawImage(rawPlan,x*rawPlan.width,y*rawPlan.height,c.width,c.height,0,0,c.width,c.height)
+ const data={image:c.toDataURL('image/jpeg',.94),complex:true,box}
+ if(relay)data.paper=original
+ if(data.image.length+(data.paper?.length||0)>4800000){data.image=c.toDataURL('image/jpeg',.8);if(relay)data.paper=rawPlan.toDataURL('image/jpeg',.72)}
+ return data
 }
 async function requestAI(get){
  if(phone&&(get||!scanBox.classList.contains('signed')))return
- if(phone){el('photo').disabled=true;el('signoutAI').disabled=true}
+ if(phone)el('signoutAI').disabled=true
  const code=el('pickup').value.trim()
  if(get&&!/^\d{4}$/.test(code)){info.textContent='請輸入四位數';return}
- el('addScan').hidden=true;el('recognize').disabled=el('retrieve').disabled=true
+ el('photo').disabled=true;el('addScan').hidden=true;el('recognize').disabled=el('retrieve').disabled=true
  info.textContent=get?'取圖中…':'正在辨識，請稍候…'
  try{
  const device=localStorage.cqDevice||(localStorage.cqDevice=crypto.randomUUID())
- const data=get?{code}:{image:await photoData(),background:true,mobile:phone||el('relay').checked}
+ const data=get?{code}:{...await photoData(),background:true,mobile:phone||el('relay').checked}
  const resp=await fetch('https://chuangqi-partition-ai.sakuson1234.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,device,pin:el('scanPin').value})})
  const res=await resp.json()
+ const modelInfo=res.model==='gpt-6-luna'?'GPT-6 Luna · '+(res.effort==='high'?'高':'中')+'推理。':''
+
  if(resp.status===401)sessionUI({})
  if(!resp.ok)throw Error(res.error||'服務暫時無法使用')
  el('scanPin').value=''
@@ -857,17 +968,22 @@ async function requestAI(get){
  if(!/^\d{4}$/.test(res.code))throw Error('未取得接續碼，請再試一次')
  el('photo').value=''
  const digits=document.createElement('strong');digits.textContent=res.code
- info.replaceChildren('電腦接續碼',digits,'請於 24 小時內在電腦輸入此代碼。')
+ info.replaceChildren('電腦接續碼',digits,modelInfo+'請於 24 小時內在電腦輸入此代碼。')
  return
  }
  sessionAI()
  if(res.code){info.textContent='接續碼　'+res.code+'　請於 24 小時內在電腦取圖';return}
- aiPhoto=res.image||data.image;resultAI=res.stations
- info.textContent='已參考 '+(res.examples||0)+' 筆同組案例。辨識到 '+resultAI.length+' 款。加入後會自動儲存目前圖面，請逐張核對。 '+res.notes
+ aiPhoto=get?res.image:rawPlan.toDataURL('image/jpeg',.89);resultAI=res.stations
+ if(get){
+ el('photo').value='';planReady=null;rawPlan=null;focusRect=null;preview.hidden=true;el('regionTools').hidden=true
+ if(aiPhoto){const im=new Image();im.src=aiPhoto;await im.decode();rawPlan=document.createElement('canvas');rawPlan.width=im.naturalWidth;rawPlan.height=im.naturalHeight;rawPlan.getContext('2d').drawImage(im,0,0)}
+ }
+ previewPhoto(resultAI)
+ info.textContent=modelInfo+'已參考 '+(res.examples||0)+' 筆同組案例。辨識到 '+resultAI.length+' 個位置。同款將合計組數，請先檢查紅橘線。 '+res.notes
  el('addScan').hidden=false
  }catch(e){info.textContent=e.message}
  finally{el('recognize').disabled=phone&&!el('photo').files.length;el('retrieve').disabled=phone
- if(phone){el('photo').disabled=false;el('signoutAI').disabled=false}}
+ el('photo').disabled=false;if(phone)el('signoutAI').disabled=false}
 }
 el('recognize').onclick=()=>requestAI(false)
 el('retrieve').onclick=()=>requestAI(true)
@@ -907,9 +1023,9 @@ el('addScan').onclick=async()=>{
  const trace=station.edges.map(e=>[e.x1,e.y1,e.x2,e.y2])
  s.paper={id,ticket:station.ticket,learn:!!station.ticket&&el('learnAI').checked,trace:aiPhoto&&trace.flat().every(Number.isFinite)?trace:[],initial:{points:s.points,edges:s.edges}}
  }
- persist();aiPhoto=null
+ combinePlans(index);persist();aiPhoto=null
  resetDraft();showCards();scanBox.close();el('cards').children[index].click()
- el('addScan').hidden=true;info.textContent=''
+ el('addScan').hidden=true;info.textContent='';preview.hidden=el('regionTools').hidden=true;el('photo').value='';rawPlan=planReady=null
 }
 let aiPhoto,activeMap,photoImg,basePaper,undoList=[],stroke,grab
 const mc=el('mapCanvas'),ctxMap=mc.getContext('2d'),mapDialog=el('overlay')
@@ -1098,7 +1214,7 @@ el('openMap').onclick=async()=>{
  photoImg=new Image();photoImg.src=data.image;await photoImg.decode()
  mc.width=photoImg.naturalWidth;mc.height=photoImg.naturalHeight
  makePaper()
- const stations=saved.filter(s=>s.paper?.id===id)
+ const stations=saved.filter(s=>s.paper?.id===id).flatMap(s=>[s,...(s.paper.copies||[]).map((paper,j)=>({...s,paper,owner:s,sequence:j+2}))])
  activeMap={id,stations,mask:data.mask??7,ink:data.ink??60,strokes:data.strokes||[],image:data.image}
  const menu=el('whichPlan');menu.replaceChildren()
  for(const s of stations){
@@ -1110,7 +1226,8 @@ el('openMap').onclick=async()=>{
  paper.refined=true
  }
  paper.fit=fitPhoto(paper.initial||s,paper.trace);paper.reset={...paper.fit}}
- menu.add(new Option('工作站 '+(saved.indexOf(s)+1),menu.length))
+ if(paper.shift){for(const f of [paper.fit,paper.reset])if(f){f.u+=paper.shift[0];f.v+=paper.shift[1]}delete paper.shift}
+ menu.add(new Option('工作站 '+(saved.indexOf(s.owner||s)+1)+(s.owner?' · 位置 '+s.sequence:''),menu.length))
  }
  menu.value=String(stations.indexOf(saved[idx]));undoList=[];el('compareMap').checked=false;el('exportMap').disabled=false;el('mapMode').value='move'
  mapDialog.showModal();refreshMap()
