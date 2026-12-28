@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>創奇｜屏風拆料大師</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f6;color:#18334a;font:15px/1.6 "Microsoft JhengHei",sans-serif}
+header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{background:#122d42;color:white;padding:16px 4%}strong{font-size:21px}small{color:#597083}header small{color:#89daca;letter-spacing:3px}
+main{width:94%;max-width:1450px;margin:24px auto;display:grid;grid-template-columns:285px 1fr;gap:18px}
+article,aside{background:white;border:1px solid #d8e1e6;border-radius:16px;overflow:hidden}aside,section,footer{padding:18px}
+h3{margin:0 0 14px}button,input{font:inherit;color:inherit;border:1px solid #ccd9de;background:white;border-radius:9px;padding:9px 14px}
+button{cursor:pointer;font-weight:bold;touch-action:manipulation}button:hover{background:#e5f6f2}input{width:100%;font-weight:bold;font-size:22px;margin:6px 0 10px}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0}#pad button{background:#087d72;color:white;font-size:23px;padding:10px 0;border:0}#pad button:hover{background:#105952}#pad button.back{background:#27568a}#pad span{align-self:center;text-align:center;font-size:12px}
+svg{display:block;width:100%;height:clamp(330px,52vh,660px);background:radial-gradient(#d6e2ea 1px,transparent 1px) 0 0/20px 20px,#fafcfd}
+footer{font-size:14px}#status{color:#08796b}article:last-child{grid-column:1/-1}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:10px 18px;border-top:1px solid #edf1f3}th{background:#f6f8fa}#summary{font-weight:bold;color:#08796b}
+@media(max-width:730px){main{display:flex;flex-direction:column;margin:10px auto;gap:10px}aside{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;padding:10px}#pad{margin:0}aside small{grid-column:1/-1}#pad button{font-size:19px}svg{height:33vh}section,footer,td,th{padding:9px}h3{display:none}}
+@media print{aside,button,footer,header small{display:none}main{display:block}article{margin-bottom:12px}header{color:black}svg{height:45vh}}
+
+#start{text-align:center;background:#fafcfd;padding:80px 0}#start button{margin:8px;color:#087d72;border-color:#62ab9c;padding:16px 22px}
+#pad button:disabled{background:#e6ebee;color:#8a9aa4;cursor:default}
+#plan [data-node]{cursor:pointer}#plan [data-node]:hover{fill:#05978044}
+[hidden]{display:none!important}@media print{#plan circle{display:none}}
+
+body,footer{font-size:clamp(12px,.88vw,14px)}strong,input{font-size:clamp(16px,1.2vw,19px)}
+#plan [data-part]{cursor:pointer}#plan text{font-family:Arial,sans-serif;font-weight:500;user-select:none}
+#plan text:hover{fill:#008575}#plan g[data-part]:hover{stroke:#009780}
+dialog{width:min(330px,92vw);border:0;border-radius:15px;padding:22px;color:#18334a}dialog::backdrop{background:#122d4266}
+#notice{color:#98500e}dialog button:last-child{background:#087d72;color:white}
+
+@media screen and (min-width:731px){main{grid-template-columns:clamp(194px,19vw,265px) minmax(0,1fr) clamp(220px,19vw,280px);gap:12px;width:97%;max-width:1660px}aside,section,footer{padding:12px}}
+#saveStation{background:#087d72;color:white;border:none}#saveStation:disabled{opacity:.45;cursor:default}
+#rail{display:flex;flex-direction:column}#rail section{border-bottom:1px solid #e0e8eb}
+#cards{padding:9px;overflow:auto;max-height:clamp(360px,58vh,725px)}
+.card{border:1px solid #d6e3e6;border-radius:10px;margin-bottom:9px;padding:8px;break-inside:avoid}
+.card{cursor:pointer}
+.card:hover,.card.active{border-color:#078777;background:#effbf8}
+.card.active{box-shadow:inset 3px 0 #078777}
+.card>div{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.card b{color:#087d72}.card button{padding:3px 8px;font-size:12px}
+.card svg{height:auto;background:transparent;margin:4px 0;cursor:pointer}
+#storageWarning{padding:8px;color:#a23b15}
+@media print{#cards{max-height:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;overflow:visible}#rail{display:block}#start{display:none}}
+
+#editor{padding:9px 14px;background:#f1faf8;border-top:1px solid #cce6df}
+#editForm{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#lengthEdit{width:86px;padding:5px;margin:0;border-color:#078777}
+#editForm button{padding:5px 10px}
+#plan g.picked{stroke:#e2492d;fill:#ffded3}#plan text.picked{fill:#c63519;font-weight:700}
+#plan.selecting circle:not([data-node]){visibility:hidden}
+@media print{#editor{display:none}}
+
+#copyHelp{padding:8px 14px;background:#e6f4ff;color:#164977}
+#plan.boxing{cursor:crosshair;touch-action:none;user-select:none}
+#plan.boxing [data-part]{cursor:crosshair}
+#plan g.copied{stroke:#1964d5;fill:#a8d6ff}#plan text.copied{fill:#1964d5}
+#plan{user-select:none;touch-action:none}#plan [data-node].handle{fill:#fff;stroke:#1964d5;cursor:grab}#plan.dragging,#plan.dragging *{cursor:grabbing!important}
+button:disabled{opacity:.5;cursor:default}
+@media print{#copyHelp{display:none}}
+
+#surface{position:relative}
+#tips{padding:8px 14px;color:#587183;background:#f6fafc}
+#start{padding:20px 26px 12px;text-align:center;background:white;border:1px solid #d8e1e6;border-radius:16px;box-shadow:0 5px 20px #1233420c}#start p{margin:6px 0 0}#start button{padding:12px 24px}
+@media screen{
+header{padding:10px 2%}
+main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;max-width:none;margin:12px;gap:12px;height:calc(100dvh - 76px);min-height:460px}
+#drawing{display:flex;flex-direction:column}
+#surface{flex:1;min-height:0;background:radial-gradient(#d6e2ea 1px,transparent 1px) 0 0/20px 20px,#fafcfd}
+#empty{position:absolute;z-index:2;inset:0;display:grid;place-items:center;color:#597083}
+#plan{position:absolute;inset:0;width:100%;height:100%;background:transparent}
+#controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0}
+#controls article{grid-column:auto;min-width:0}
+#controls #actions{grid-column:1/-1}
+#actions section{justify-content:flex-start;gap:6px}
+#actions button,#materials button{padding:7px 10px}
+#cards{max-height:none;overflow:auto;scrollbar-gutter:stable}
+#materials{overflow:auto}
+#materials td,#materials th{padding:9px 6px}
+#materials section{gap:5px}
+#materials #billTitle{width:100%}
+@media(max-width:1230px){#controls{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1.2fr) minmax(0,1fr)}.card svg{max-height:150px}}
+}
+@media print{#actions,#empty{display:none}}
+</style>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><small>V20</small></header>
+<main>
+<article id="drawing"><section><b id="planTitle">平面配置圖</b><small>● 綠圈為目前位置　／　單位 cm</small></section>
+<div id="surface"><div id="empty"><div id="start"><b>起始屏風方向</b><p><button onclick="move(0,false,true)">┃ 直向</button><button onclick="move(1,false,true)">━ 橫向</button></p></div></div>
+<svg hidden id="plan" xmlns="http://www.w3.org/2000/svg" aria-label="屏風配置圖"></svg>
+</div><div id="copyHelp" hidden></div>
+<footer><span id="status" role="status"></span><small>左鍵拖接點複製，框選後右鍵鏡像</small></footer></article>
+
+<div id="controls"><article id="actions">
+<section><button id="undo" disabled title="Ctrl + Z">返回上一步</button><button id="clearAll">清空圖面</button><button id="editQty" hidden>修改組數</button><button id="saveStation">儲存此工作站</button><button onclick="print()">列印 / PDF</button></section>
+
+
+<div id="editor" hidden><form id="editForm"><label>選取屏風 <input id="lengthEdit" type="text" inputmode="decimal" autocomplete="off" required> cm</label>
+<button>套用 ↵</button><button type="button" onclick="cancelPanel()">取消</button>
+<small id="notice"></small></form></div>
+<div id="tips">方向鍵 移動或延伸　·　Shift＋方向鍵 選接點　·　Ctrl＋方向鍵 刪除</div></article>
+<article id="rail"><section><b>已儲存工作站</b><small id="groupCount"></small></section><small id="storageWarning" hidden>瀏覽器無法寫入，這次變更只保留在此頁。</small><div id="cards"></div></article>
+<article id="materials"><section><b id="billTitle">拆料明細</b><span id="summary"></span><button id="csv">匯出 CSV</button></section>
+<table><thead><tr><th>品項</th><th>長度（cm）</th><th>數量</th></tr></thead><tbody id="rows"></tbody></table><div id="breakdown" style="padding:12px;color:#426279;line-height:1.9;background:#f4f8fa"></div></article>
+</div></main>
+
+<dialog id="removeDialog" aria-labelledby="removeTitle">
+<strong id="removeTitle">移除工作站</strong>
+<p id="removeInfo"></p>
+<button id="keepStation" autofocus>取消</button> <button id="confirmRemove" style="background:#b53324;color:white">確認移除</button>
+</dialog>
+<dialog id="quantity"><form id="quantityForm"><b id="stationName"></b><p><label>這個工作站要幾組？<input id="qty" type="number" min="1" max="999999" step="1" required></label></p><button type="button" onclick="el('quantity').close()">取消</button> <button>確認儲存</button></form></dialog>
+<script>
+const el=id=>document.getElementById(id), dirs=[[0,-1],[1,0],[0,1],[-1,0]], arrows='↑→↓←',keys=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'];
+let parts=[],bill=[],cursor={x:0,y:0};
+const opposite=d=>(d+2)%4;
+function links(n){
+ const out=[];
+ for(const p of parts){
+  if(p.a===n)out[p.d]={p,to:p.b};
+  if(p.b===n)out[opposite(p.d)]={p,to:p.a};
+ }
+ return out
+}
+function radius(n){const e=links(n);return (e[0]||e[2])&&(e[1]||e[3])?15:0}
+function nodes(){return [...new Set([cursor,...parts.flatMap(p=>[p.a,p.b])])]}
+function layout(){
+ const seen=new Set();
+ for(const root of nodes()){
+  if(seen.has(root))continue;
+  const queue=[root];seen.add(root);
+  for(const n of queue)links(n).forEach(({p,to},d)=>{
+   if(seen.has(to))return;
+   const span=p.l+radius(n)+radius(to);
+   to.x=n.x+dirs[d][0]*span;to.y=n.y+dirs[d][1]*span;
+   seen.add(to);queue.push(to)
+  })
+ }
+}
+function locationText(){return radius(cursor)?'轉柱':links(cursor).filter(Boolean).length>1?'接縫':'端點'}
+let selected=null,commitPanel=()=>true;
+function endPanel(){
+ selected=null;commitPanel=()=>true;el('editor').hidden=true
+}
+function cancelPanel(){endPanel();draw('已取消尺寸修改')}
+function direction(d,e){
+ if(floating)return;
+ if(boxing){if(!e.ctrlKey&&!e.shiftKey)appendCopy(d);return}
+ if(!e.shiftKey)return move(d,e.ctrlKey);
+ if(e.ctrlKey)return;
+ const target=selected
+  ? (selected.d===d?selected.b:opposite(selected.d)===d?selected.a:null)
+  : links(cursor)[d]?.to;
+ if(!target||links(target).filter(Boolean).length<2){
+  el('status').textContent='這個方向沒有接縫或轉柱';
+  return
+ }
+ if(!commitPanel())return;
+ cursor=target;
+ draw('已移至'+locationText())
+}
+function turnPoint(p){
+ const ahead=cursor===p.a?p.b:p.a;
+ if(radius(ahead))return ahead;
+ if(radius(cursor))return cursor;
+ return ahead
+}
+function fitsJoints(){
+ return parts.every(({a,b,d,l})=>{
+  const span=l+radius(a)+radius(b);
+  return b.x-a.x===dirs[d][0]*span&&b.y-a.y===dirs[d][1]*span
+ })
+}
+function move(d,del=false,start=false){
+ if(selected){
+  const p=selected;
+  if(d%2!==p.d%2){
+   if(del){el('status').textContent='請沿選取屏風的方向刪除';return}
+   const joint=turnPoint(p);
+   if(!commitPanel())return;
+   cursor=joint;
+  }else if(del){endPanel();cursor=d===p.d?p.a:p.b}
+  else{
+   if(!commitPanel())return;
+   cursor=d===p.d?p.b:p.a;
+   const next=links(cursor)[d];
+   if(next&&!radius(cursor)){edit(parts.indexOf(next.p));return}
+   draw('已移至'+locationText());return
+  }
+ }
+ if(!parts.length&&!start){draw('請先選直向或橫向');return}
+ const edge=links(cursor)[d];
+ if(del){
+  if(!edge){draw('這個方向沒有可刪除的屏風');return}
+  checkpoint();
+  const count=parts.length;
+  parts=parts.filter(p=>p!==edge.p);
+  if(parts.length){
+   const keep=connected(parts[0].a,parts);
+   parts=parts.filter(p=>keep.has(p.a));
+   if(!keep.has(cursor))cursor=keep.has(edge.to)?edge.to:parts[0].a;
+  }else {cursor={x:0,y:0};editing=-1;showCards()}
+  layout();draw('已刪除 1 片'+(count-parts.length>1?'，另移除斷開的 '+(count-parts.length-1)+' 片':''));return
+ }
+ if(edge){edit(parts.indexOf(edge.p));return}
+ const defaultLength=70;
+ const previous=backup;checkpoint();
+ const p={a:cursor,b:{},d,l:defaultLength*10};
+ parts.push(p);layout();
+ // Recalculate both post offsets before deciding whether the end fits.
+ const tip=p.b;
+ const distance=n=>Math.hypot(n.x-tip.x,n.y-tip.y);
+ const near=nodes().filter(n=>n!==p.a&&n!==tip&&distance(n)<=31).sort((a,b)=>distance(a)-distance(b));
+ for(const n of near){
+  if(links(n)[opposite(d)])continue;
+  p.b=n;layout();
+  if(fitsJoints())break;
+  p.b=tip;layout()
+ }
+ if(!fitsJoints()||(p.b===tip&&near.some(n=>distance(n)<30))){
+  parts.pop();layout();backup=previous;
+  draw('轉柱位置與現有尺寸不合，請調整長度再接合');return
+ }
+ cursor=p.b;draw((p.b!==tip?'已接合現有接點':radius(p.a)?'已從轉柱延伸':'已新增')+' '+arrows[d]+' '+defaultLength+' cm 屏風')
+}
+function edit(i){
+ const panel=parts[i],input=el('lengthEdit'),dialog=el('editor'),axis=panel.d%2?'x':'y';
+ const mid=(panel.a[axis]+panel.b[axis])/2;
+ function reachable(cut){
+  const group=new Set([panel.b]);
+  for(const n of group)links(n).forEach(({p,to})=>{
+   if(p!==panel&&(!cut||(n[axis]<mid)===(to[axis]<mid)))group.add(to)
+  });
+  return group
+ }
+ let group=reachable(false);
+ if(group.has(panel.a))group=reachable(true);
+ const affected=parts.filter(p=>group.has(p.a)!==group.has(p.b));
+ input.value=panel.l/10;
+ function preview(){
+  const delta=Math.round(Number(input.value)*10)-panel.l;
+  const shift=delta*Math.sign(panel.b[axis]-panel.a[axis]);
+  const values=affected.map(p=>p.l+shift*(group.has(p.b)?1:-1)*Math.sign(p.b[axis]-p.a[axis]));
+  const bad=!/^\d+(?:\.\d)?$/.test(input.value)||values.some(v=>!Number.isSafeInteger(v)||v<=60);
+  input.setCustomValidity(bad?'請輸入大於 6 cm 的長度，最多一位小數，連動後每片也須大於 6 cm':'');
+  el('notice').textContent=affected.length===1?'直接輸入數字，沿屏風按方向鍵套用並移動。':'為保持封閉配置，將同步調整 '+affected.length+' 片（含選取片）至 '+values.map(v=>v/10).join('、')+' cm。';
+  return values
+ }
+ input.oninput=preview;preview();
+ selected=panel;
+ if(cursor!==panel.a&&cursor!==panel.b)cursor=panel.a;
+ commitPanel=()=>{
+  const values=preview();if(!input.reportValidity()){input.focus();return false}
+  if(values.some((v,j)=>v!==affected[j].l))checkpoint();
+  affected.forEach((p,j)=>p.l=values[j]);layout();endPanel();draw('屏風長度 '+panel.l/10+' cm');return true
+ };
+ el('editForm').onsubmit=e=>{e.preventDefault();commitPanel()};
+ dialog.hidden=false;draw('已選取第 '+(i+1)+' 片，Esc 取消');
+ input.focus({preventScroll:true});input.select()
+}
+const storageKey='cq.stations.v1';
+let saved=[],editing=-1;
+try{saved=JSON.parse(localStorage.getItem(storageKey)||'[]')}catch{el('storageWarning').hidden=false}
+function persist(){
+ try{localStorage.setItem(storageKey,JSON.stringify(saved));el('storageWarning').hidden=true}
+ catch{el('storageWarning').hidden=false}
+}
+function resetDraft(){stopBox();backup=null;endPanel();parts=[];cursor={x:0,y:0};editing=-1}
+let pendingRemoval=null;
+el('keepStation').onclick=()=>{pendingRemoval=null;el('removeDialog').close()};
+el('removeDialog').oncancel=()=>{pendingRemoval=null};
+el('confirmRemove').onclick=()=>{
+ const i=saved.indexOf(pendingRemoval);
+ pendingRemoval=null;el('removeDialog').close();
+ if(i<0)return;
+ const qty=saved[i].qty;
+ saved.splice(i,1);
+ if(editing===i)resetDraft();
+ else{
+  if(editing>i)editing--;
+  if(backup){
+   backup=backup.filter(step=>step.editing!==i);
+   for(const step of backup)if(step.editing>i)step.editing--
+  }
+ }
+ if(backup&&!backup.length)backup=null;
+ persist();showCards();draw('已移除工作站 '+(i+1)+'，共 '+qty+' 組')
+};
+function showCards(){
+ const box=el('cards');
+ el('groupCount').textContent=saved.reduce((n,s)=>n+s.qty,0)+' 組';
+ box.innerHTML=saved.length?'':'<small>儲存後，縮圖會依序列在這裡。</small>';
+ saved.forEach((s,i)=>{
+  const card=document.createElement('div');card.className='card'+(editing===i?' active':'');
+  const xs=s.points.map(p=>p.x),ys=s.points.map(p=>p.y);
+  const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+  const width=Math.max(150,box.clientWidth-36);
+  const k=Math.min(1/8,(width-55)/Math.max(1,w),148/Math.max(1,h));
+  const height=Math.max(62,Math.ceil(h*k+40));
+  const px=n=>(width-w*k)/2+(n.x-x)*k,py=n=>(height-h*k)/2+(n.y-y)*k;
+  const used=[],tags=[];
+  const lines=s.edges.map(e=>{
+   const a=s.points[e.a],b=s.points[e.b];
+   const u=px(a),v=py(a),r=px(b),t=py(b);
+   used.push([(u+r)/2,(v+t)/2,Math.abs(u-r)/2+1.5,Math.abs(v-t)/2+1.5]);
+   tags.push([(u+r)/2,(v+t)/2,String(e.l/10),e.d%2===0]);
+   return '<line x1="'+u+'" y1="'+v+'" x2="'+r+'" y2="'+t+'"/>'
+  }).join('');
+  const labels=tags.map(([cx,cy,n,vertical])=>{
+   let best,score=Infinity;
+   for(let f=10;f>=6;f--){
+    const rx=n.length*f*.29+1,ry=f*.52+1;
+    for(const side of [-1,1])for(const shift of [0,-6,6]){
+     const a=cx+(vertical?side*(rx+3):shift),b=cy+(vertical?shift:side*(ry+3));
+     if(a<rx||b<ry||a+rx>width||b+ry>height)continue;
+     const cost=used.filter(([u,v,p,q])=>Math.abs(a-u)<p+rx&&Math.abs(b-v)<q+ry).length*100+10-f+Math.abs(shift)/5;
+     if(cost<score){best=[a,b,rx,ry,f];score=cost}
+    }
+    if(score===0)break
+   }
+   const [a,b,rx,ry,f]=best;used.push([a,b,rx,ry]);
+   return '<text x="'+a+'" y="'+b+'" font-size="'+f+'">'+n+'</text>'
+  }).join('');
+  card.innerHTML='<div><strong style="font-size:13px">工作站 '+(i+1)+'</strong><b>× '+s.qty+' 組</b></div><svg viewBox="0 0 '+width+' '+height+'" style="aspect-ratio:'+width+'/'+height+'"><g stroke="#1d485e" stroke-linecap="square" stroke-width="'+Math.max(1.4,24*k)+'">'+lines+'</g><g text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" fill="#183d55">'+labels+'</g></svg><div><button>編輯</button><button>移除</button></div>';
+  const [open,remove]=card.querySelectorAll('button');
+  card.title='點選叫回工作站 '+(i+1)+' 修改';
+  card.onclick=e=>{
+   if(remove.contains(e.target))return;
+   if(editing===i){el('plan').scrollIntoView({block:'nearest'});return}
+   let note='';
+   if(parts.length){
+    if(!prepareSave())return;
+    const index=editing<0?saved.length:editing;
+    const qty=editing<0?1:saved[editing].qty;
+    writeStation(index,qty);
+    note='已自動儲存工作站 '+(index+1)+' × '+qty+' 組，';
+   }
+   resetDraft();
+   const pts=s.points.map(p=>({...p}));
+   parts=s.edges.map(e=>({...e,a:pts[e.a],b:pts[e.b]}));cursor=pts[0];editing=i;
+   showCards();draw(note+'正在編輯工作站 '+(i+1));
+   el('cards').children[i].scrollIntoView({block:'nearest'});
+   el('plan').scrollIntoView({block:'nearest'})
+  };
+  remove.onclick=e=>{
+   e.stopPropagation();
+   pendingRemoval=s;
+   el('removeInfo').textContent='確定移除工作站 '+(i+1)+' 的全部 '+s.qty+' 組？'+(editing===i?' 目前編輯中的圖面也會清空。':'');
+   el('removeDialog').showModal()
+  };
+  box.append(card)
+ })
+}
+function prepareSave(){
+ if(!parts.length||!commitPanel())return false;
+ if(boxing){stopBox();draw()}
+ return true
+}
+function writeStation(index,qty){
+ const points=nodes(),ids=new Map(points.map((n,i)=>[n,i]));
+ const edges=parts.map(p=>({a:ids.get(p.a),b:ids.get(p.b),d:p.d,l:p.l}));
+ saved[index]={points:points.map(({x,y})=>({x,y})),edges,qty,posts:points.filter(n=>radius(n)).length};
+ persist()
+}
+function finishSave(qty){
+ const fresh=editing<0,index=fresh?saved.length:editing;
+ writeStation(index,qty);
+ if(fresh)resetDraft();
+ showCards();draw('已儲存工作站 '+(index+1)+' × '+qty+' 組'+(fresh?'，可開始下一個工作站':'，可繼續編輯'));
+ el('cards').children[index].scrollIntoView({block:'nearest'})
+}
+function askQty(){
+ el('stationName').textContent='工作站 '+(editing<0?saved.length+1:editing+1);
+ el('qty').value=editing<0?1:saved[editing].qty;
+ el('quantity').showModal();el('qty').select()
+}
+el('editQty').onclick=()=>{if(prepareSave())askQty()};
+el('saveStation').onclick=()=>{
+ if(!prepareSave())return;
+ if(editing<0)askQty();else finishSave(saved[editing].qty)
+};
+el('quantityForm').onsubmit=e=>{
+ e.preventDefault();if(!parts.length||!el('qty').reportValidity())return;
+ el('quantity').close();finishSave(Number(el('qty').value))
+};
+function draw(msg){
+ const points=nodes();
+ let x=cursor.x,y=cursor.y,x0=x,y0=y,x1=x,y1=y,shape='',labels=[];
+ el('empty').hidden=!!parts.length;el('start').hidden=!!parts.length;el('plan').toggleAttribute('hidden',!parts.length);
+ for(const n of points){
+  x0=Math.min(x0,n.x);x1=Math.max(x1,n.x);y0=Math.min(y0,n.y);y1=Math.max(y1,n.y);
+  if(radius(n)){
+   shape+='<rect x="'+(n.x-15)+'" y="'+(n.y-15)+'" width="30" height="30" fill="#b5dcd4"/>'
+  }
+ }
+ for(const {a:from,d,l} of parts){
+  const [a,b]=dirs[d],x=from.x+a*radius(from),y=from.y+b*radius(from);
+  shape+='<g data-part="'+labels.length+'" transform="translate('+x+' '+y+') rotate('+((d-1)*90)+')"><title>'+l/10+' cm</title><path d="M0 0H'+l+'" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><rect y="-15" width="'+l+'" height="30"/><path d="M30 -15v30 M'+(l-30)+' -15v30"/></g>';
+  labels.push([x+a*l/2,y+b*l/2,l/10,b]);
+  
+ }
+ const svg=el('plan'),w=svg.clientWidth||800,height=svg.clientHeight||400;
+ // Keep a small initial view and give dense drawings more space.
+
+ const scale=Math.max(Math.min(8,Math.max(5,height/68)), (x1-x0)/Math.max(1,w-100),(y1-y0)/Math.max(1,height-78));
+ const vw=w*scale,vh=height*scale;
+ svg.setAttribute('viewBox',[(x0+x1-vw)/2,(y0+y1-vh)/2,vw,vh].join(' '));
+ const font=Math.max(8,Math.min(10,w/106,height/43));
+ const occupied=labels.map(([cx,cy,n,v])=>[cx/scale,cy/scale,v?3:n*5/scale+2,v?n*5/scale+2:3]);
+ occupied.push([x/scale,y/scale,8,8]);
+ function dimension([cx,cy,n,v],i){
+  const digits=String(n).length;
+  for(let f=Math.min(font,Math.max(8,n*10/scale/(digits*.6+.6)));f>=7.9;f-=1){
+   const rx=digits*f*.30+1,ry=f*.51+1;
+   for(const side of [-1,1])for(const offset of [0,.2,-.2]){
+    const along=offset*n*10/scale;
+    const a=cx/scale+(v?side*(rx+5):along),b=cy/scale+(v?along:side*(ry+5));
+    if(occupied.some(([u,z,r,t])=>Math.abs(a-u)<rx+r&&Math.abs(b-z)<ry+t))continue;
+    occupied.push([a,b,rx,ry]);
+    return '<text data-part="'+i+'" x="'+a*scale+'" y="'+b*scale+'" text-anchor="middle" dominant-baseline="central" fill="#183d55" font-size="'+f*scale+'">'+n+'</text>'
+   }
+  }
+  return ''
+ }
+ const annotations=labels.map(dimension).join('');
+ svg.innerHTML='<g stroke="#183d55" stroke-width="'+Math.max(2,1.4*scale)+'" fill="#fff">'+shape+'</g>'+
+ '<circle cx="'+x+'" cy="'+y+'" r="'+5*scale+'" fill="#00978033" stroke="#009780" stroke-width="'+1.5*scale+'"/>'+
+ points.map((n,i)=>'<circle data-node="'+i+'" cx="'+n.x+'" cy="'+n.y+'" r="'+7*scale+'" fill="transparent"/>').join('')+annotations;
+ svg.classList.toggle('selecting',!!selected);
+ if(selected)svg.querySelectorAll('[data-part="'+parts.indexOf(selected)+'"]').forEach(item=>item.classList.add('picked'));
+ svg.onclick=e=>{
+  if(ignoreClick){ignoreClick=false;return}
+  if(boxing){stopBox();draw('已結束複製');return}
+  if(!commitPanel())return;
+  const hit=e.target.closest('[data-part]');
+  if(hit){edit(+hit.dataset.part);return}
+  const n=points[e.target.dataset.node];if(n){cursor=n;draw('已選取'+locationText())}
+ };
+ el('planTitle').textContent=editing<0?'平面配置圖':'編輯工作站 '+(editing+1)+' × '+saved[editing].qty+' 組';
+ el('undo').disabled=!backup;
+ svg.classList.toggle('boxing',boxing);
+ el('copyHelp').hidden=!boxing;
+ if(boxing){
+  el('copyHelp').textContent='已選 '+chosen.length+' 片。左鍵拖接點複製，右鍵點選區上、下、左、右側向外鏡像。Esc 取消。';
+  svg.querySelectorAll('[data-node]').forEach(dot=>{
+   const n=points[dot.dataset.node];
+   if(chosen.some(p=>p.a===n||p.b===n)){
+    dot.classList.add('handle');dot.setAttribute('stroke-width',1.6*scale);dot.setAttribute('r',5*scale)
+   }
+  });
+  svg.querySelectorAll('[data-part]').forEach(item=>item.classList.toggle('copied',chosen.includes(parts[+item.dataset.part])));
+ }
+ el('saveStation').disabled=!parts.length;
+ el('editQty').hidden=editing<0;el('saveStation').textContent=editing<0?'儲存此工作站':'儲存';
+ el('billTitle').textContent=saved.length?'拆料合計'+(parts.length?'（含目前畫布 × '+(editing<0?1:saved[editing].qty)+' 組）':'（已儲存）'):'拆料明細';
+ const counts=new Map();
+ let posts=0,straight=0,attached=0,ends=0,faces=0;
+ function tally(edges,qty){
+  const joints=new Map();
+  for(const {a,b,d,l} of edges){
+   counts.set(l,(counts.get(l)||0)+qty);
+   for(const [key,dir] of [[a,d],[b,opposite(d)]]){
+    if(!joints.has(key))joints.set(key,new Set());
+    joints.get(key).add(dir)
+   }
+  }
+  for(const sides of joints.values()){
+   const n=sides.size;
+   if(n===1)ends+=qty;
+   else if(n===2&&sides.has(opposite(sides.values().next().value)))straight+=qty;
+   else{posts+=qty;attached+=n*qty;faces+=(4-n)*qty}
+  }
+ }
+ tally(parts,editing<0?1:saved[editing].qty);
+ saved.forEach((s,i)=>{if(i!==editing)tally(s.edges,s.qty)});
+ bill=[...counts].map(([l,n])=>['屏風',l/10,n,'片']);
+ if(posts)bill.push(['2.5公分轉柱','—',posts,'支']);
+ if(straight+attached)bill.push(['連接條','—',straight+attached,'條']);
+ if(ends+faces)bill.push(['飾條','—',ends+faces,'條']);
+ el('rows').innerHTML=bill.map(([item,l,n,unit])=>'<tr><td>'+item+'</td><td>'+l+'</td><td>'+n+' '+unit+'</td></tr>').join('')||'<tr><td colspan="3">尚未新增屏風</td></tr>';
+ el('summary').textContent='屏風 '+[...counts.values()].reduce((a,b)=>a+b,0)+' 片';
+ el('breakdown').hidden=!bill.length;
+ el('breakdown').textContent='連接條　一字接縫 '+straight+' ＋ 接轉柱 '+attached+' ＝ '+(straight+attached)+' 條。飾條　屏風尾端 '+ends+' ＋ 轉柱空面 '+faces+' ＝ '+(ends+faces)+' 條。';
+ if(msg)el('status').textContent=msg;
+}
+document.addEventListener('keydown',e=>{if(el('removeDialog').open)return;if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!el('quantity').open&&e.target?.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)el('undo').onclick();return}let d=keys.indexOf(e.key);if(boxing&&e.key==='Escape'){stopBox();draw('已結束複製');return}if(selected&&e.key==='Escape'){e.preventDefault();cancelPanel();return}if(el("quantity").open||d<0||e.altKey||e.metaKey)return;e.preventDefault();if(!e.repeat)direction(d,e)});
+let ignoreClick=false,backup=null,boxing=false,chosen=[],anchor=null,drag=null;
+function checkpoint(){backup=[...(backup||[]).slice(-49),structuredClone({parts,cursor,editing})]}
+function stopBox(){finishDrag();boxing=false;chosen=[];anchor=null;drag=null}
+function connected(root,edges){
+ const seen=new Set([root]);
+ for(const n of seen)for(const p of edges){
+  if(n===p.a)seen.add(p.b);
+  if(n===p.b)seen.add(p.a)
+ }
+ return seen
+}
+el('undo').onclick=()=>{
+ if(!backup)return;
+ stopBox();endPanel();({parts,cursor,editing}=backup.pop());if(!backup.length)backup=null;showCards();draw('已返回上一步')
+};
+el('clearAll').onclick=()=>{
+ if(!parts.length&&editing<0)return;
+ checkpoint();stopBox();endPanel();parts=[];cursor={x:0,y:0};editing=-1;showCards();draw('已清空圖面，已儲存的工作站仍保留')
+};
+const canvas=el('plan');
+function position(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(canvas.getScreenCTM().inverse())}
+canvas.oncontextmenu=e=>{
+ if(!boxing||floating||!chosen.length)return;
+ e.preventDefault();
+ const pos=position(e),src=[...new Set(chosen.flatMap(p=>[p.a,p.b]))];
+ const bounds=k=>{
+  const lo=Math.min(...src.map(n=>n[k])),hi=Math.max(...src.map(n=>n[k]));
+  return {lo,hi,score:hi===lo?0:(pos[k]-(lo+hi)/2)/(hi-lo)}
+ };
+ const x=bounds('x'),y=bounds('y');
+ const axis=(x.hi!==x.lo&&Math.abs(x.score)>=Math.abs(y.score))?'x':'y';
+ const side=axis==='x'?x:y,edge=side.score<0?side.lo:side.hi;
+ const seam=src.filter(n=>n[axis]===edge);
+ const pivot=seam.reduce((a,b)=>Math.hypot(a.x-pos.x,a.y-pos.y)<=Math.hypot(b.x-pos.x,b.y-pos.y)?a:b);
+ const flipped=chosen.map(p=>({...p,d:dirs[p.d][axis==='x'?0:1]?opposite(p.d):p.d}));
+ const fit=tryJoin(pivot,pivot,flipped,seam.map(n=>[n,n]));
+ if(!fit){draw('這一側已重疊或尺寸不合，沒有新增屏風');return}
+ const shared=chosen.length-fit.added.length;
+ applyJoin(fit,pivot,true);
+ el('status').textContent='已向'+(axis==='x'?(side.score<0?'左':'右'):(side.score<0?'上':'下'))+'鏡像，新增 '+fit.added.length+' 片'+(shared?'，共用 '+shared+' 片':'')
+};
+canvas.onpointerdown=e=>{
+ if(floating||e.button!==0||!parts.length)return;
+ ignoreClick=false;
+ drag={grab:nodes()[e.target.dataset.node],start:position(e),x:e.clientX,y:e.clientY,id:e.pointerId,rect:null}
+};
+canvas.onpointermove=e=>{
+ if(floating){if(e.pointerId===drag.id)previewAt(e);return}
+ if(!drag||drag.id!==e.pointerId)return;
+ if(!drag.rect){
+  if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;
+  const n=drag.grab;
+  const source=boxing?chosen:selected?[selected]:parts;
+  if(!commitPanel()){drag=null;return}
+  if(n&&source.some(p=>p.a===n||p.b===n)){
+   chosen=source.slice();boxing=true;floating=true;origin=n;
+   canvas.setPointerCapture(e.pointerId);canvas.classList.add('dragging');
+   previewAt(e);return
+  }
+  const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  rect.setAttribute('style','fill:#2563eb22;stroke:#2563eb;stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none');
+  drag.rect=rect;canvas.append(rect);canvas.setPointerCapture(e.pointerId)
+ }
+ const p=position(e),q=drag.start;
+ for(const [k,v] of Object.entries({x:Math.min(p.x,q.x),y:Math.min(p.y,q.y),width:Math.abs(p.x-q.x),height:Math.abs(p.y-q.y)}))drag.rect.setAttribute(k,v)
+};
+canvas.onpointercancel=()=>{drag?.rect?.remove();finishDrag();draw('已取消拖曳')};
+canvas.onlostpointercapture=()=>{if(floating)canvas.onpointercancel()};
+canvas.onpointerleave=()=>{if(floating)return;if(ghost){ghost.remove();ghost=null}if(!drag?.rect)drag=null};
+canvas.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ if(floating){
+  const fit=previewAt(e);ignoreClick=true;finishDrag();
+  if(fit)applyJoin(fit,fit.target,true);
+  else draw('未吸附，未新增屏風。可重新拖曳藍色接點');
+  return
+ }
+ const {start:q,rect}=drag;drag=null;
+ if(!rect){
+  if(boxing&&e.target.dataset.node!==undefined){
+   ignoreClick=true;anchor=nodes()[e.target.dataset.node];cursor=anchor;draw('已指定接點')
+  }
+  return
+ }
+ const p=position(e);rect.remove();ignoreClick=true;stopBox();
+ chosen=parts.filter(({a,b})=>['x','y'].every(k=>{
+  const m=(a[k]+b[k])/2;return m>=Math.min(p[k],q[k])&&m<=Math.max(p[k],q[k])
+ }));
+ if(chosen.length&&connected(chosen[0].a,chosen).size!==new Set(chosen.flatMap(p=>[p.a,p.b])).size){
+  chosen=[];draw('請框選相連的屏風');return
+ }
+ boxing=chosen.length>0;
+ draw(boxing?'已框選 '+chosen.length+' 片':'沒有選到屏風，請重新框選')
+};
+function appendCopy(d){
+ floating=false;ghost=null;
+
+ if(!chosen.length){draw('請先框選相連的屏風');return}
+ const src=[...new Set(chosen.flatMap(p=>[p.a,p.b]))],axis=d%2?'x':'y',side=d%2?'y':'x',sign=d===1||d===2?1:-1;
+ const along=n=>n[axis]*sign;
+ const first=Math.min(...src.map(along)),last=Math.max(...src.map(along));
+ if(first===last){draw('請一起框選沿複製方向的連接屏風');return}
+ const starts=src.filter(n=>along(n)===first);
+ const center=(Math.min(...src.map(n=>n[side]))+Math.max(...src.map(n=>n[side])))/2;
+ const targets=anchor?[anchor]:nodes().filter(n=>!links(n)[d]);
+ const pairs=[];
+ for(const t of targets)for(const a of starts){
+  const diff=Math.abs(a[side]-t[side]);
+  if(anchor||diff<=30)pairs.push({a,t,diff})
+ }
+ pairs.sort((u,v)=>along(v.t)-along(u.t)||u.diff-v.diff||Math.abs(u.a[side]-center)-Math.abs(v.a[side]-center));
+ for(const {a,t} of pairs){
+  const fit=tryJoin(a,t);
+  if(!fit)continue;
+  const next=[...fit.map.values()].sort((a,b)=>along(b)-along(a)||Math.abs(a[side]-t[side])-Math.abs(b[side]-t[side]))[0];
+  applyJoin(fit,next,false);return
+ }
+ draw('無法接續，請點選另一個接點或調整框選範圍')
+}
+function tryJoin(a,t,source=chosen,shared=[ [a,t] ]){
+ const original=parts,old=nodes().map(n=>[n,n.x,n.y]);
+ parts=parts.slice();
+ try{
+  const map=new Map(shared),result=new Set();
+  let ok=true;
+  for(const [n,dest] of map){
+   for(const p of source){
+    if(n!==p.a&&n!==p.b)continue;
+    const dir=n===p.a?p.d:opposite(p.d),other=n===p.a?p.b:p.a;
+    const existing=links(dest)[dir];
+    if(existing){
+     if(existing.p.l!==p.l||(map.has(other)&&map.get(other)!==existing.to)){ok=false;break}
+     map.set(other,existing.to);result.add(existing.p)
+    }else{
+     const to=map.get(other)||{};
+     if(links(to)[opposite(dir)]){ok=false;break}
+     map.set(other,to);
+     const copy={a:dest,b:to,d:dir,l:p.l};parts.push(copy);result.add(copy)
+    }
+   }
+   if(!ok)break
+  }
+  if(ok&&parts.length>original.length){
+   layout();
+   const all=nodes();
+   ok=new Set(all.map(n=>n.x+','+n.y)).size===all.length&&parts.every(({a,b,l,d})=>{
+    const span=l+radius(a)+radius(b);
+    return b.x-a.x===dirs[d][0]*span&&b.y-a.y===dirs[d][1]*span
+   });
+   // Reject runs that would cross a panel without a real shared joint.
+   if(ok)ok=parts.slice(original.length).every(p=>parts.every(q=>{
+    if(p===q||p.a===q.a||p.a===q.b||p.b===q.a||p.b===q.b)return true;
+    return ['x','y'].some(k=>Math.max(p.a[k],p.b[k])<Math.min(q.a[k],q.b[k])||
+      Math.max(q.a[k],q.b[k])<Math.min(p.a[k],p.b[k]))
+   }));
+   if(ok)return {map,added:parts.slice(original.length),result:[...result],lines:[...result].map(p=>[p.a.x,p.a.y,p.b.x,p.b.y]),point:[t.x,t.y],target:t}
+  }
+  return null
+ }finally{
+  parts=original;for(const [n,x,y] of old)Object.assign(n,{x,y})
+ }
+}
+function applyJoin(fit,next,mouse){
+ checkpoint();parts.push(...fit.added);layout();cursor=next;
+ if(mouse)stopBox();else{chosen=fit.result;anchor=null}
+ draw('已接續新增 '+fit.added.length+' 片'+(mouse?'':'，可繼續按方向鍵'))
+}
+let floating=false,origin=null,ghost=null;
+function finishDrag(){
+ if(floating)ignoreClick=true;
+ floating=false;origin=null;ghost?.remove();ghost=null;drag=null;
+ canvas.classList.remove('dragging')
+}
+function previewAt(e){
+ const pos=position(e),dx=pos.x-origin.x,dy=pos.y-origin.y,k=canvas.getScreenCTM().a;
+ const targets=nodes(),pairs=[];
+ const a=origin;for(const t of targets){
+  if(t===a)continue;
+  const dist=Math.hypot(a.x+dx-t.x,a.y+dy-t.y)*k;
+  if(dist<=18)pairs.push({a,t,dist})
+ }
+ pairs.sort((a,b)=>a.dist-b.dist);
+ let fit=null;
+ for(const pair of pairs){
+  fit=tryJoin(pair.a,pair.t);
+  if(fit)break
+ }
+ if(!ghost||ghost.parentNode!==canvas){
+  ghost=document.createElementNS('http://www.w3.org/2000/svg','g');
+  ghost.setAttribute('pointer-events','none');canvas.append(ghost)
+ }
+ const lines=fit?fit.lines:chosen.map(p=>[p.a.x+dx,p.a.y+dy,p.b.x+dx,p.b.y+dy]);
+ const color=fit?'#00865b':'#2364d8';
+ ghost.innerHTML='<g stroke="'+color+'" stroke-width="'+Math.max(30,3/k)+'" opacity=".78" stroke-linecap="square">'+lines.map(([x,y,u,v])=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'"/>').join('')+'</g>'+
+ (fit?'<circle cx="'+fit.point[0]+'" cy="'+fit.point[1]+'" r="'+9/k+'" fill="#16c88b33" stroke="#00865b" stroke-width="'+2/k+'"/>':'');
+ el('status').textContent=fit?'已吸附，放開左鍵接合':'移動藍色副本，讓接點靠近原圖';
+ return fit
+}
+el('csv').onclick=()=>{if(!commitPanel())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff品項,長度(cm),數量,單位\r\n'+bill.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));a.download='屏風拆料.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>draw()).observe(el('surface'));
+showCards();window.onresize=()=>{showCards();draw()};draw('新增屏風預設 70 cm，點數字即可改尺寸');
+</script></html>
