@@ -81,7 +81,7 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 @media print{#actions,#empty{display:none}}
 #scan{width:min(460px,95vw);max-height:94dvh;overflow:auto}#scan input{max-width:100%;font-size:16px}#scan input:not([type=checkbox]){width:100%;padding:9px}#scan #pickup{width:55%}#scanInfo{color:#08746a;font-weight:bold;overflow-wrap:anywhere}#recognize,#scanOpen{background:#087d72;color:white}#scan button[hidden]{display:none}
 #overlay{width:96vw;max-width:1600px;height:94vh;max-height:96vh;padding:16px}#overlay[open]{display:flex;flex-direction:column;gap:9px}.mapTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px}.mapTools input{width:auto;vertical-align:middle}.mapTools input[type=range]{width:85px}.mapTools input[type=number]{width:68px;padding:4px}.mapTools button,.mapTools select{font-size:14px;padding:7px;border-radius:7px}.mapTools select{background:white;color:#18334a}#exportMap{background:#087d72;color:white}#mapNote{margin:0;font-size:13px}#mapArea{flex:1;min-height:230px;display:grid;place-items:center;background:#dce5e9;overflow:auto}#mapCanvas{display:block;max-width:100%;max-height:100%;touch-action:none;cursor:crosshair;background:white;box-shadow:0 1px 7px #1233}#mapArea{grid-template: minmax(0,1fr) / minmax(0,1fr)}#overlay button[hidden],#forgetAI[hidden],#openMap[hidden]{display:none}#scan #learnAI{width:auto}#learnStatus{font-size:12px;color:#087d72}</style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V23</small></header>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V23.1</small></header>
 <dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
@@ -871,6 +871,50 @@ async function feedback(s,forget=false){
  }catch(e){note.textContent='圖面仍在本機，案例同步失敗。'+e.message}
 }
 el('forgetAI').onclick=()=>feedback(saved[editing],true)
+function refineTrace(trace,w,h,pixels){
+ // Search for continuous ink along each predicted segment, then intersect perpendicular runs.
+ const dark=(x,y)=>{
+ if(x<0||x>=w||y<0||y>=h)return 0
+ return Math.max(0,(185-pixels[(y*w+x)*4])/185)
+ }
+ const lines=trace.map(([a,b,c,d])=>{
+ const x=a*w/1000,y=b*h/1000,X=c*w/1000,Y=d*h/1000
+ const hor=Math.abs(X-x)>=Math.abs(Y-y)
+ const lo=hor?Math.min(x,X):Math.min(y,Y),hi=hor?Math.max(x,X):Math.max(y,Y)
+ const v=hor?(y+Y)/2:(x+X)/2,len=hi-lo
+ if(len<18||Math.abs(hor?Y-y:X-x)>len*.09)return null
+ const range=Math.ceil(Math.min(len*.3,(hor?h:w)*.115))
+ const ink=(u,v)=>hor?dark(u,v):dark(v,u)
+ let best=.44,pos=null
+ const step=Math.max(1,Math.floor(len/110))
+ for(let i=Math.round(v)-range;i<=Math.round(v)+range;i++){
+ let n=0,total=0
+ for(let j=Math.ceil(lo+.08*len);j<=hi-.08*len;j+=step){total+=ink(j,i);n++}
+ const score=total/n-.21*Math.abs(i-v)/range
+ if(score>best){best=score;pos=i}
+ }
+ if(pos===null)return null
+ const continuous=i=>{let sum=0,n=0;for(let j=Math.ceil(lo+.17*len);j<hi-.17*len;j+=step){sum+=ink(j,i);n++}return sum/n>.55}
+ let top=pos,bottom=pos
+ while(pos-top<12&&continuous(top-1))top--
+ while(bottom-pos<12&&continuous(bottom+1))bottom++
+ pos=Math.round((top+bottom)/2)
+ let first=Infinity,last=-Infinity,from=null,prev=-Infinity,quality=0
+ for(let i=Math.max(0,Math.floor(lo-.34*len));i<=Math.min((hor?w:h)-1,hi+.34*len);i++){
+ if(ink(i,pos)<.28)continue
+ if(i-prev>Math.max(3,len*.025))from=i
+ prev=i
+ const score=Math.min(hi,i)-Math.max(lo,from)
+ if(score>=quality){quality=score;first=from;last=i}
+ }
+ if(quality<len*.53)return null
+ if(first<=lo-.32*len)first=lo
+ if(last>=hi+.32*len)last=hi
+ const forward=hor?X>=x:Y>=y
+ return [forward?first:last,forward?last:first].flatMap(u=>hor?[u*1000/w,pos*1000/h]:[pos*1000/w,u*1000/h])
+ })
+ return lines.map((l,i)=>l||trace[i])
+}
 function fitPhoto(station,trace){
  const edges=station.edges,all=edges.flatMap((e,i)=>[[station.points[e.a],trace[i].slice(0,2)],[station.points[e.b],trace[i].slice(2)]])
  const mean=f=>all.reduce((n,a)=>n+f(a),0)/all.length
@@ -983,7 +1027,13 @@ el('openMap').onclick=async()=>{
  const menu=el('whichPlan');menu.replaceChildren()
  for(const s of stations){
  const paper=s.paper
- if(!paper.fit){paper.fit=fitPhoto(paper.initial||s,paper.trace);paper.reset={...paper.fit}}
+ if(!paper.fit){
+ if(!paper.refined){
+ const pix=basePaper.getContext('2d').getImageData(0,0,mc.width,mc.height).data
+ paper.trace=refineTrace(paper.trace,mc.width,mc.height,pix)
+ paper.refined=true
+ }
+ paper.fit=fitPhoto(paper.initial||s,paper.trace);paper.reset={...paper.fit}}
  menu.add(new Option('工作站 '+(saved.indexOf(s)+1),menu.length))
  }
  menu.value=String(stations.indexOf(saved[idx]));undoList=[];el('compareMap').checked=false;el('exportMap').disabled=false;el('mapMode').value='move'
