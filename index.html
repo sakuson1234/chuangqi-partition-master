@@ -79,8 +79,19 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 @media(max-width:1230px){#controls{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1.2fr) minmax(0,1fr)}.card svg{max-height:150px}}
 }
 @media print{#actions,#empty{display:none}}
+#scan{width:min(460px,95vw);max-height:94dvh;overflow:auto}#scan input{max-width:100%;font-size:16px}#scan input:not([type=checkbox]){width:100%;padding:9px}#scan #pickup{width:55%}#scanInfo{color:#08746a;font-weight:bold;overflow-wrap:anywhere}#recognize,#scanOpen{background:#087d72;color:white}#scan button[hidden]{display:none}
 </style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><small>V20</small></header>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V21</small></header>
+<dialog id="scan"><section><strong>AI 屏風辨識</strong><button id="scanClose">關閉</button></section>
+<p>首次使用請輸入密碼。每台裝置每天可送出 10 次，取圖不計次。</p>
+<input id="scanPin" type="password" inputmode="numeric" maxlength="8" placeholder="AI 密碼（已登入可留空）">
+<p><input type="file" id="photo" accept="image/*"></p>
+<label><input type="checkbox" id="relay"> 產生手機接續碼（保留 24 小時）</label>
+<p><button id="recognize">上傳至 OpenAI 辨識</button></p>
+<hr><p>電腦接續 · 請使用與手機相同的密碼組別</p>
+<input id="pickup" inputmode="numeric" maxlength="4" placeholder="四位數代碼"><button id="retrieve">取圖</button>
+<p id="scanInfo" role="status"></p><button id="addScan" hidden>加入工作站並核對尺寸</button>
+</dialog>
 <main>
 <article id="drawing"><section><b id="planTitle">平面配置圖</b><small>● 綠圈為目前位置　／　單位 cm</small></section>
 <div id="surface"><div id="empty"><div id="start"><b>起始屏風方向</b><p><button onclick="move(0,false,true)">┃ 直向</button><button onclick="move(1,false,true)">━ 橫向</button></p></div></div>
@@ -480,7 +491,7 @@ function draw(msg){
  el('breakdown').textContent='連接條　一字接縫 '+straight+' ＋ 接轉柱 '+attached+' ＝ '+(straight+attached)+' 條。飾條　屏風尾端 '+ends+' ＋ 轉柱空面 '+faces+' ＝ '+(ends+faces)+' 條。';
  if(msg)el('status').textContent=msg;
 }
-document.addEventListener('keydown',e=>{if(el('removeDialog').open)return;if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!el('quantity').open&&e.target?.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)el('undo').onclick();return}let d=keys.indexOf(e.key);if(boxing&&e.key==='Escape'){stopBox();draw('已結束複製');return}if(selected&&e.key==='Escape'){e.preventDefault();cancelPanel();return}if(el("quantity").open||d<0||e.altKey||e.metaKey)return;e.preventDefault();if(!e.repeat)direction(d,e)});
+document.addEventListener('keydown',e=>{if(el('scan').open||el('removeDialog').open)return;if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!el('quantity').open&&e.target?.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)el('undo').onclick();return}let d=keys.indexOf(e.key);if(boxing&&e.key==='Escape'){stopBox();draw('已結束複製');return}if(selected&&e.key==='Escape'){e.preventDefault();cancelPanel();return}if(el("quantity").open||d<0||e.altKey||e.metaKey)return;e.preventDefault();if(!e.repeat)direction(d,e)});
 let ignoreClick=false,backup=null,boxing=false,chosen=[],anchor=null,drag=null;
 function checkpoint(){backup=[...(backup||[]).slice(-49),structuredClone({parts,cursor,editing})]}
 function stopBox(){finishDrag();boxing=false;chosen=[];anchor=null;drag=null}
@@ -682,4 +693,65 @@ function previewAt(e){
 el('csv').onclick=()=>{if(!commitPanel())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff品項,長度(cm),數量,單位\r\n'+bill.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));a.download='屏風拆料.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>draw()).observe(el('surface'));
 showCards();window.onresize=()=>{showCards();draw()};draw('新增屏風預設 70 cm，點數字即可改尺寸');
+const scanBox=el('scan'),info=el('scanInfo'),mobileUI=matchMedia('(max-width:730px), (pointer:coarse) and (max-height:550px)')
+el('relay').checked=mobileUI.matches
+el('scanOpen').onclick=()=>scanBox.showModal()
+el('scanClose').onclick=()=>scanBox.close()
+if(mobileUI.matches)scanBox.showModal()
+let resultAI
+async function photoData(){
+ const f=el('photo').files[0]
+ if(!f)throw Error('請先選圖')
+ const img=await createImageBitmap(f),c=document.createElement('canvas'),k=Math.min(1,2048/Math.max(img.width,img.height))
+ c.width=img.width*k;c.height=img.height*k
+ const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);img.close()
+ return c.toDataURL('image/jpeg',.9)
+}
+async function requestAI(get){
+ const code=el('pickup').value.trim()
+ if(get&&!/^\d{4}$/.test(code)){info.textContent='請輸入四位數';return}
+ el('addScan').hidden=true;el('recognize').disabled=el('retrieve').disabled=true
+ info.textContent=get?'取圖中…':'正在辨識，請稍候…'
+ try{
+ const device=localStorage.cqDevice||(localStorage.cqDevice=crypto.randomUUID())
+ const data=get?{code}:{image:await photoData(),mobile:el('relay').checked}
+ const resp=await fetch('https://chuangqi-partition-ai.sakuson1234.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,device,pin:el('scanPin').value})})
+ const res=await resp.json()
+ if(!resp.ok)throw Error(res.error||'服務暫時無法使用')
+ el('scanPin').value=''
+ if(res.code){info.textContent='接續碼　'+res.code+'　請於 24 小時內在電腦取圖';return}
+ resultAI=res.stations
+ info.textContent='辨識到 '+resultAI.length+' 款。加入後會自動儲存目前圖面，請逐張核對。 '+res.notes
+ el('addScan').hidden=false
+ }catch(e){info.textContent=e.message}
+ finally{el('recognize').disabled=el('retrieve').disabled=false}
+}
+el('recognize').onclick=()=>requestAI(false)
+el('retrieve').onclick=()=>requestAI(true)
+el('addScan').onclick=()=>{
+ if(parts.length&&!prepareSave())return
+ const old=parts,start=cursor,ready=[]
+ try{
+ for(const station of resultAI){
+ const map=new Map(),point=i=>{if(!map.has(i))map.set(i,{});return map.get(i)}
+ const sides=new Set()
+ parts=station.edges.map(({a,b,d,l})=>{
+ for(const side of [a+'_'+d,b+'_'+((d+2)%4)]){
+ if(sides.has(side))throw Error()
+ sides.add(side)}
+ return {a:point(a),b:point(b),l:Math.round(l*10),d}
+ })
+ cursor=parts[0].a;cursor.x=cursor.y=0;layout()
+ if(!fitsJoints()||!nodes().every(n=>Number.isFinite(n.x+n.y)))throw Error()
+ ready.push({parts,cursor,qty:station.qty})
+ }
+ }catch{info.textContent='接點或尺寸有衝突，請裁切單一工作站再試。原圖已保留。';return}
+ finally{parts=old;cursor=start}
+ if(parts.length)writeStation(editing<0?saved.length:editing,editing<0?1:saved[editing].qty)
+ resetDraft()
+ const index=saved.length
+ for(const draft of ready){parts=draft.parts;cursor=draft.cursor;writeStation(saved.length,draft.qty)}
+ resetDraft();showCards();scanBox.close();el('cards').children[index].click()
+ el('addScan').hidden=true;info.textContent=''
+}
 </script></html>
