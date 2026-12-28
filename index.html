@@ -105,8 +105,8 @@ html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,
 .phone #scanPin{margin-top:18px}
 .phone #scan:not(.signed) .uploadOnly,.phone #scan.signed #loginHelp{display:none}
 </style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V26</small></header>
-<dialog id="overlay">
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V27</small></header>
+<dialog id="sourceDialog" style="width:min(96vw,1400px)"><section><strong>辨識位置</strong><label><input style="width:auto" type="checkbox" id="sourceOnly"> 只看原圖</label><button onclick="this.closest('dialog').close()">關閉</button></section><p id="sourceMsg"></p><canvas id="sourceCanvas" style="width:100%"></canvas></dialog><dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
 <select id="whichPlan" aria-label="工作站"></select>
@@ -129,7 +129,7 @@ html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,
 <p class="uploadOnly"><button id="recognize">上傳至 OpenAI 辨識</button></p>
 <small hidden id="phoneTip" class="uploadOnly">圖片將送至 OpenAI 辨識，雲端保留 24 小時。請在電腦使用同組密碼取圖。</small><p class="deskOnly"><label><input type="checkbox" id="learnAI" checked> 核對後按「儲存」供同組 AI 參考</label><br><small>只記錄尺寸與接法，保留最近 60 筆。手機接續會在雲端暫存原圖 24 小時，同密碼組可用代碼取圖。電腦底圖保存在此瀏覽器。</small></p><hr><p class="deskOnly">電腦接續 · 請使用與手機相同的密碼組別</p>
 <input id="pickup" inputmode="numeric" maxlength="4" placeholder="四位數代碼"><button id="retrieve">取圖</button>
-<div id="regionTools" hidden><small>拖曳框選辨識區，紅橘線為 AI 判讀的屏風。</small> <button id="allArea">全圖</button></div><canvas hidden id="scanPreview" style="width:100%;height:auto;touch-action:none;cursor:crosshair"></canvas><p id="scanInfo" role="status"></p><button id="addScan" hidden>加入工作站並核對尺寸</button>
+<div id="regionTools" hidden><small>拖曳框選辨識區，紅橘線為已標尺寸，藍線為推估或暫填。</small> <button id="allArea">全圖</button></div><canvas hidden id="scanPreview" style="width:100%;height:auto;touch-action:none;cursor:crosshair"></canvas><p id="scanInfo" role="status"></p><button id="addScan" hidden>加入工作站並核對尺寸</button>
 </dialog>
 <main>
 <article id="drawing"><section><b id="planTitle">平面配置圖</b><small>● 綠圈為目前位置　／　單位 cm</small></section>
@@ -188,7 +188,7 @@ function physical(edges,pts){
  const q=n===undefined?null:edges.find(e=>e!==p&&e.d%2===p.d%2&&(e.a===n||e.b===n))
  if(!q){out.push({...p,index:edges.indexOf(p)});continue}
  skip.add(q)
- out.push({a:p.a===n?p.b:p.a,b:q.a===n?q.b:q.a,d:p.a===n?opposite(p.d):p.d,l:p.l+q.l,index:edges.indexOf(p)})
+ out.push({a:p.a===n?p.b:p.a,b:q.a===n?q.b:q.a,d:p.a===n?opposite(p.d):p.d,l:p.l+q.l,basis:[p.basis,q.basis].includes('unknown')?'unknown':uncertain(p)?p.basis:q.basis,index:edges.indexOf(p)})
  }
  return out
 }
@@ -341,23 +341,86 @@ function edit(i){
   el('notice').textContent=affected.length===1?'直接輸入數字，沿屏風按方向鍵套用並移動。':'為保持封閉配置，將同步調整 '+affected.length+' 片（含選取片）至 '+values.map(v=>v/10).join('、')+' cm。';
   return values
  }
- input.oninput=preview;preview();
+ let typed=false;input.oninput=()=>{typed=true;preview()};preview();
  selected=panel;
  if(cursor!==panel.a&&cursor!==panel.b)cursor=panel.a;
- commitPanel=()=>{
+ commitPanel=(explicit=false)=>{
   const values=preview();if(!input.reportValidity()){input.focus();return false}
   if((center&&Number(input.value)*10!==total)||values.some((v,j)=>v!==affected[j].l))checkpoint();
+  if(typed||explicit===true)for(const p of pair||[panel])p.basis='marked'
   affected.forEach((p,j)=>p.l=values[j]);
   if(center){const v=Math.round(Number(input.value)*10);pair[0].l=Math.floor(v/2);pair[1].l=v-pair[0].l}
   layout();endPanel();draw('屏風長度 '+Number(input.value)+' cm');return true
  };
- el('editForm').onsubmit=e=>{e.preventDefault();commitPanel()};
+ el('editForm').onsubmit=e=>{e.preventDefault();commitPanel(true)};
  dialog.hidden=false;draw('已選取第 '+(i+1)+' 片，Esc 取消');
  input.focus({preventScroll:true});input.select()
 }
 const storageKey='cq.stations.v1';
 let saved=[],editing=-1;
 try{saved=JSON.parse(localStorage.getItem(storageKey)||'[]')}catch{el('storageWarning').hidden=false}
+function redGuides(c){
+ const w=c.width,h=c.height,pix=c.getContext('2d').getImageData(0,0,w,h).data,mask=new Uint8Array(w*h)
+ for(let i=0;i<mask.length;i++){
+ const j=i*4,r=pix[j]
+ if(r>145&&r-pix[j+1]>65&&r-pix[j+2]>65)mask[i]=1
+ }
+ const out=[],tol=Math.max(2,Math.round(Math.min(w,h)*.005))
+ for(const vertical of [false,true]){
+ const W=vertical?h:w,H=vertical?w:h,lines=[]
+ for(let v=0;v<H;v+=tol){
+ let start=-1,end=-1,hits=0
+ const finish=()=>{if(end-start>=Math.max(14,W*.032)&&hits>.65*(end-start))lines.push({v,start,end})}
+ for(let u=0;u<W;u++){
+ let hit=false
+ for(let k=Math.max(0,v-tol);k<=Math.min(H-1,v+tol);k++){
+ if(mask[vertical?u*w+k:k*w+u]){hit=true;break}
+ }
+ if(!hit)continue
+ if(start<0||u-end>tol*3){finish();start=u;hits=0}
+ end=u;hits++
+ }
+ finish()
+ }
+ const kept=[]
+ for(const l of lines.sort((a,b)=>(b.end-b.start)-(a.end-a.start))){
+ if(kept.some(t=>Math.abs(t.v-l.v)<tol*3&&t.start<l.end&&t.end>l.start))continue
+ kept.push(l)
+ const a=Math.round(l.start/W*1000),b=Math.round(l.end/W*1000),v=Math.round(l.v/H*1000)
+ out.push(vertical?[v,a,v,b]:[a,v,b,v])
+ if(kept.length===24)break
+ }
+ }
+ return out
+}
+function closedBox(s){
+ if(!s||s.edges.length!==4)return false
+ const ids=s.edges.flatMap(e=>[e.a,e.b])
+ return new Set(ids).size===4&&ids.every(id=>ids.filter(v=>v===id).length===2)&&s.edges.filter(e=>e.d%2).length===2
+}
+function held(s){return !!s?.paper&&!s.paper.confirmed&&!s.paper.acceptBox&&closedBox(s)}
+function uncertain(p){return !!p.basis&&p.basis!=='marked'}
+function marker(p){return p.basis==='unknown'?'?':uncertain(p)?'≈':''}
+async function sourceView(s){
+ const dialog=el('sourceDialog'),canvas=el('sourceCanvas'),c=canvas.getContext('2d')
+ const msg=el('sourceMsg');msg.textContent='載入底圖中…';canvas.hidden=true;dialog.showModal()
+ try{
+ const data=photoCache.get(s.paper.id)||await imageStore(s.paper.id),img=new Image()
+ img.src=data.image;await img.decode()
+ const w=canvas.width=img.naturalWidth,h=canvas.height=img.naturalHeight
+ canvas.hidden=false
+ const redraw=()=>{
+ c.drawImage(img,0,0)
+ if(el('sourceOnly').checked)return
+ for(const p of [s.paper,...(s.paper.copies||[])])for(const [x,y,X,Y] of p.originalTrace||p.trace){
+ c.beginPath();c.moveTo(w*x/1000,h*y/1000);c.lineTo(w*X/1000,h*Y/1000)
+ c.lineWidth=Math.max(3,w/310);c.strokeStyle='#0076f3d9';c.stroke()
+ }
+ }
+ el('sourceOnly').checked=false;el('sourceOnly').onchange=redraw;redraw()
+ msg.textContent='藍線為辨識時的位置，請和原圖比對。'+(held(s)?'此封閉框暫不計入拆料。':'')
+ }catch{msg.textContent='此瀏覽器找不到舊底圖，請重新上傳原圖。'}
+}
 function planKey(s){
  const x=Math.min(...s.points.map(p=>p.x)),y=Math.min(...s.points.map(p=>p.y))
  const coord=i=>{const p=s.points[i];return [p.x-x,p.y-y,p.join??'-'].join(',')}
@@ -410,7 +473,8 @@ el('confirmRemove').onclick=()=>{
 };
 function showCards(){
  const box=el('cards');
- el('groupCount').textContent=saved.reduce((n,s)=>n+s.qty,0)+' 組';
+ const pending=saved.filter(held).reduce((n,s)=>n+s.qty,0)
+ el('groupCount').textContent=saved.reduce((n,s)=>n+s.qty,0)-pending+' 組'+(pending?' · 待核 '+pending+' 組':'');
  box.innerHTML=saved.length?'':'<small>儲存後，縮圖會依序列在這裡。</small>';
  saved.forEach((s,i)=>{
   const card=document.createElement('div');card.className='card'+(editing===i?' active':'');
@@ -425,7 +489,7 @@ function showCards(){
    const a=s.points[e.a],b=s.points[e.b];
    const u=px(a),v=py(a),r=px(b),t=py(b);
    used.push([(u+r)/2,(v+t)/2,Math.abs(u-r)/2+1.5,Math.abs(v-t)/2+1.5]);
-   tags.push([(u+r)/2,(v+t)/2,String(e.l/10),e.d%2===0]);
+   tags.push([(u+r)/2,(v+t)/2,marker(e)+String(e.l/10),e.d%2===0]);
    return '<line x1="'+u+'" y1="'+v+'" x2="'+r+'" y2="'+t+'"/>'
   }).join('');
   const labels=tags.map(([cx,cy,n,vertical])=>{
@@ -445,7 +509,14 @@ function showCards(){
   }).join('');
   card.innerHTML='<div><strong style="font-size:13px">工作站 '+(i+1)+'</strong><b>× '+s.qty+' 組</b></div><svg viewBox="0 0 '+width+' '+height+'" style="aspect-ratio:'+width+'/'+height+'"><g stroke="#1d485e" stroke-linecap="square" stroke-width="'+Math.max(1.4,24*k)+'">'+lines+'</g><g text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" fill="#183d55">'+labels+'</g></svg><div><button>編輯</button><button>移除</button></div>';
   const [open,remove]=card.querySelectorAll('button');
-  card.title='點選叫回工作站 '+(i+1)+' 修改';
+  if(s.paper?.trace?.length){
+ const source=document.createElement('button');source.textContent='查看原圖位置';source.onclick=e=>{e.stopPropagation();sourceView(s)};card.append(source)
+ }
+ if(held(s)){
+ const warn=document.createElement('div');warn.textContent='疑似桌框，未計入拆料';warn.style.color='#b74315';card.append(warn)
+ const accept=document.createElement('button');accept.textContent='確認為四面屏風';accept.onclick=e=>{e.stopPropagation();s.paper.acceptBox=true;persist();showCards();draw('已列入拆料')};card.append(accept)
+ }
+ card.title='點選叫回工作站 '+(i+1)+' 修改';
   card.onclick=e=>{
    if(remove.contains(e.target))return;
    if(editing===i){el('plan').scrollIntoView({block:'nearest'});return}
@@ -480,7 +551,7 @@ function prepareSave(){
 }
 function writeStation(index,qty){
  const points=nodes(),ids=new Map(points.map((n,i)=>[n,i]));
- const edges=parts.map(p=>({a:ids.get(p.a),b:ids.get(p.b),d:p.d,l:p.l}));
+ const edges=parts.map(p=>({a:ids.get(p.a),b:ids.get(p.b),d:p.d,l:p.l,basis:p.basis}));
  saved[index]={paper:saved[index]?.paper,points:points.map(({x,y,join})=>({x,y,join})),edges,qty,posts:points.filter(n=>radius(n)).length};
  persist()
 }
@@ -489,7 +560,7 @@ function finishSave(qty){
  writeStation(index,qty);
  if(fresh)resetDraft();
  showCards();draw('已儲存工作站 '+(index+1)+' × '+qty+' 組'+(fresh?'，可開始下一個工作站':'，可繼續編輯'));
- el('cards').children[index].scrollIntoView({block:'nearest'});if(!fresh)feedback(saved[index])
+ el('cards').children[index].scrollIntoView({block:'nearest'});if(!fresh&&!held(saved[index])&&!saved[index].edges.some(uncertain))feedback(saved[index])
 }
 function askQty(){
  el('stationName').textContent='工作站 '+(editing<0?saved.length+1:editing+1);
@@ -515,10 +586,10 @@ function draw(msg){
    shape+='<rect x="'+(n.x-15)+'" y="'+(n.y-15)+'" width="30" height="30" fill="#b5dcd4"/>'
   }
  }
- for(const {a:from,d,l,index} of physical(parts)){
+ for(const {a:from,d,l,index,basis} of physical(parts)){
   const [a,b]=dirs[d],x=from.x+a*radius(from),y=from.y+b*radius(from);
   shape+='<g data-part="'+index+'" transform="translate('+x+' '+y+') rotate('+((d-1)*90)+')"><title>'+l/10+' cm</title><path d="M0 0H'+l+'" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><rect y="-15" width="'+l+'" height="30"/><path d="M30 -15v30 M'+(l-30)+' -15v30"/></g>';
-  labels.push([x+a*l/2,y+b*l/2,l/10,b,index]);
+  labels.push([x+a*l/2,y+b*l/2,l/10,b,index,marker({basis})]);
   
  }
  const svg=el('plan'),w=svg.clientWidth||800,height=svg.clientHeight||400;
@@ -530,8 +601,8 @@ function draw(msg){
  const font=Math.max(8,Math.min(10,w/106,height/43));
  const occupied=labels.map(([cx,cy,n,v])=>[cx/scale,cy/scale,v?3:n*5/scale+2,v?n*5/scale+2:3]);
  occupied.push([x/scale,y/scale,8,8]);
- function dimension([cx,cy,n,v,i]){
-  const digits=String(n).length;
+ function dimension([cx,cy,n,v,i,prefix]){
+  const digits=prefix.length+String(n).length;
   for(let f=Math.min(font,Math.max(8,n*10/scale/(digits*.6+.6)));f>=7.9;f-=1){
    const rx=digits*f*.30+1,ry=f*.51+1;
    for(const side of [-1,1])for(const offset of [0,.2,-.2]){
@@ -539,7 +610,7 @@ function draw(msg){
     const a=cx/scale+(v?side*(rx+5):along),b=cy/scale+(v?along:side*(ry+5));
     if(occupied.some(([u,z,r,t])=>Math.abs(a-u)<rx+r&&Math.abs(b-z)<ry+t))continue;
     occupied.push([a,b,rx,ry]);
-    return '<text data-part="'+i+'" x="'+a*scale+'" y="'+b*scale+'" text-anchor="middle" dominant-baseline="central" fill="#183d55" font-size="'+f*scale+'">'+n+'</text>'
+    return '<text data-part="'+i+'" x="'+a*scale+'" y="'+b*scale+'" text-anchor="middle" dominant-baseline="central" fill="'+(prefix?'#be4900':'#183d55')+'" font-size="'+f*scale+'">'+prefix+n+'</text>'
    }
   }
   return ''
@@ -578,14 +649,15 @@ function draw(msg){
  const m=saved[editing]?.paper
  el('openMap').hidden=!m?.trace?.length
  el('forgetAI').hidden=!m?.confirmed
- el('learnStatus').textContent=m?.confirmed?'已同步學習案例':m?.learn?'核對後按儲存，供同組 AI 參考':''
+ el('learnStatus').textContent=held(saved[editing])?'待核封閉框，暫不拆料':parts.some(uncertain)?'≈ 推估，? 暫填。請點尺寸核對，確認後才供學習。':m?.confirmed?'已同步學習案例':m?.learn?'核對後按儲存，供同組 AI 參考':''
  el('editQty').hidden=editing<0;el('saveStation').textContent=editing<0?'儲存此工作站':'儲存';
  el('billTitle').textContent=saved.length?'拆料合計'+(parts.length?'（含目前畫布 × '+(editing<0?1:saved[editing].qty)+' 組）':'（已儲存）'):'拆料明細';
- const counts=new Map();
+ const counts=new Map(),unverified=new Set();
  let posts=0,straight=0,attached=0,ends=0,faces=0;
  function tally(edges,qty,pts){
   const joints=new Map();
-  for(const {a,b,d,l} of physical(edges,pts)){
+  for(const {a,b,d,l,basis} of physical(edges,pts)){
+   if(uncertain({basis}))unverified.add(l);
    counts.set(l,(counts.get(l)||0)+qty);
    for(const [key,dir] of [[a,d],[b,opposite(d)]]){
     if(!joints.has(key))joints.set(key,new Set());
@@ -600,9 +672,9 @@ function draw(msg){
    else{posts+=qty;attached+=n*qty;faces+=(4-n)*qty}
   }
  }
- tally(parts,editing<0?1:saved[editing].qty);
- saved.forEach((s,i)=>{if(i!==editing)tally(s.edges,s.qty,s.points)});
- bill=[...counts].map(([l,n])=>['屏風',l/10,n,'片']);
+ if(!held(saved[editing]))tally(parts,editing<0?1:saved[editing].qty);
+ saved.forEach((s,i)=>{if(i!==editing&&!held(s))tally(s.edges,s.qty,s.points)});
+ bill=[...counts].map(([l,n])=>[unverified.has(l)?'屏風（含待核尺寸）':'屏風',l/10,n,'片']);
  if(posts)bill.push(['2.5公分轉柱','—',posts,'支']);
  if(straight+attached)bill.push(['連接條','—',straight+attached,'條']);
  if(ends+faces)bill.push(['飾條','—',ends+faces,'條']);
@@ -612,7 +684,7 @@ function draw(msg){
  el('breakdown').textContent='連接條　一字接縫 '+straight+' ＋ 接轉柱 '+attached+' ＝ '+(straight+attached)+' 條。飾條　屏風尾端 '+ends+' ＋ 轉柱空面 '+faces+' ＝ '+(ends+faces)+' 條。';
  if(msg)el('status').textContent=msg;
 }
-document.addEventListener('keydown',e=>{if(document.documentElement.classList.contains('phone')||el('overlay').open||el('scan').open||el('removeDialog').open)return;if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!el('quantity').open&&e.target?.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)el('undo').onclick();return}let d=keys.indexOf(e.key);if(boxing&&e.key==='Escape'){stopBox();draw('已結束複製');return}if(selected&&e.key==='Escape'){e.preventDefault();cancelPanel();return}if(el("quantity").open||d<0||e.altKey||e.metaKey)return;e.preventDefault();if(!e.repeat)direction(d,e)});
+document.addEventListener('keydown',e=>{if(el('sourceDialog').open||document.documentElement.classList.contains('phone')||el('overlay').open||el('scan').open||el('removeDialog').open)return;if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!el('quantity').open&&e.target?.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)el('undo').onclick();return}let d=keys.indexOf(e.key);if(boxing&&e.key==='Escape'){stopBox();draw('已結束複製');return}if(selected&&e.key==='Escape'){e.preventDefault();cancelPanel();return}if(el("quantity").open||d<0||e.altKey||e.metaKey)return;e.preventDefault();if(!e.repeat)direction(d,e)});
 let ignoreClick=false,backup=null,boxing=false,chosen=[],anchor=null,drag=null;
 function checkpoint(){backup=[...(backup||[]).slice(-49),structuredClone({parts,cursor,editing})]}
 function stopBox(){finishDrag();boxing=false;chosen=[];anchor=null;drag=null}
@@ -750,7 +822,7 @@ function tryJoin(a,t,source=chosen,shared=[ [a,t] ]){
      const to=map.get(other)||{join:other.join};
      if(links(to)[opposite(dir)]){ok=false;break}
      map.set(other,to);
-     const copy={a:dest,b:to,d:dir,l:p.l};parts.push(copy);result.add(copy)
+     const copy={a:dest,b:to,d:dir,l:p.l,basis:p.basis};parts.push(copy);result.add(copy)
     }
    }
    if(!ok)break
@@ -902,6 +974,7 @@ function previewPhoto(result){
  if(result)for(const s of result){
  c.strokeStyle='#ef3c12';c.lineWidth=Math.max(3,w/300)
  for(const e of s.edges){
+ c.strokeStyle=uncertain(e)?'#0068ee':'#ef3c12'
  c.beginPath();c.moveTo(e.x1*w/1000,e.y1*h/1000);c.lineTo(e.x2*w/1000,e.y2*h/1000);c.stroke()
  }
  }
@@ -938,11 +1011,11 @@ async function photoData(){
  if(!rawPlan)throw Error('請重新選圖')
  const complex=inspectPlan(rawPlan).complex,box=focusRect,relay=phone||el('relay').checked
  const original=rawPlan.toDataURL('image/jpeg',.89)
- if(!box)return {image:original,complex}
+ if(!box)return {image:original,complex,traces:redGuides(rawPlan)}
  const [x,y,w,h]=box,c=document.createElement('canvas')
  c.width=Math.round(w*rawPlan.width);c.height=Math.round(h*rawPlan.height)
  c.getContext('2d').drawImage(rawPlan,x*rawPlan.width,y*rawPlan.height,c.width,c.height,0,0,c.width,c.height)
- const data={image:c.toDataURL('image/jpeg',.94),complex:true,box}
+ const data={image:c.toDataURL('image/jpeg',.94),complex:true,box,traces:redGuides(c)}
  if(relay)data.paper=original
  if(data.image.length+(data.paper?.length||0)>4800000){data.image=c.toDataURL('image/jpeg',.8);if(relay)data.paper=rawPlan.toDataURL('image/jpeg',.72)}
  return data
@@ -979,7 +1052,8 @@ async function requestAI(get){
  if(aiPhoto){const im=new Image();im.src=aiPhoto;await im.decode();rawPlan=document.createElement('canvas');rawPlan.width=im.naturalWidth;rawPlan.height=im.naturalHeight;rawPlan.getContext('2d').drawImage(im,0,0)}
  }
  previewPhoto(resultAI)
- info.textContent=modelInfo+'已參考 '+(res.examples||0)+' 筆同組案例。辨識到 '+resultAI.length+' 個位置。同款將合計組數，請先檢查紅橘線。 '+res.notes
+ const estimated=resultAI.flatMap(s=>s.edges).filter(uncertain).length
+ info.textContent=modelInfo+(estimated?'藍線 '+estimated+' 段待核，≈ 為推估，?70 為無比例時暫填。':'')+'已參考 '+(res.examples||0)+' 筆同組案例。辨識到 '+resultAI.length+' 個位置。同款將合計組數，請先核對線條。 '+res.notes
  el('addScan').hidden=false
  }catch(e){info.textContent=e.message}
  finally{el('recognize').disabled=phone&&!el('photo').files.length;el('retrieve').disabled=phone
@@ -994,11 +1068,11 @@ el('addScan').onclick=async()=>{
  for(const station of resultAI){
  const map=new Map(),point=i=>{if(!map.has(i))map.set(i,{});return map.get(i)}
  const sides=new Set()
- parts=station.edges.map(({a,b,d,l})=>{
+ parts=station.edges.map(({a,b,d,l,basis})=>{
  for(const side of [a+'_'+d,b+'_'+((d+2)%4)]){
  if(sides.has(side))throw Error()
  sides.add(side)}
- return {a:point(a),b:point(b),l:Math.round(l*10),d}
+ return {a:point(a),b:point(b),l:Math.round(l*10),d,basis}
  })
  for(const id of station.noPost||[]){
  const n=map.get(id);if(!n)throw Error()
@@ -1021,7 +1095,7 @@ el('addScan').onclick=async()=>{
  parts=draft.parts;cursor=draft.cursor;writeStation(saved.length,draft.qty)
  const s=saved.at(-1),station=draft.station
  const trace=station.edges.map(e=>[e.x1,e.y1,e.x2,e.y2])
- s.paper={id,ticket:station.ticket,learn:!!station.ticket&&el('learnAI').checked,trace:aiPhoto&&trace.flat().every(Number.isFinite)?trace:[],initial:{points:s.points,edges:s.edges}}
+ s.paper={id,originalTrace:trace,ticket:station.ticket,learn:!!station.ticket&&el('learnAI').checked,trace:aiPhoto&&trace.flat().every(Number.isFinite)?trace:[],initial:{points:s.points,edges:s.edges}}
  }
  combinePlans(index);persist();aiPhoto=null
  resetDraft();showCards();scanBox.close();el('cards').children[index].click()
@@ -1171,7 +1245,7 @@ function paintMap(){
  const x=a[0]+f*dx,y=a[1]+f*dy
  path([[x-dy*size/2,y+dx*size/2],[x+dy*size/2,y-dx*size/2]],'#093e59',1.4)
  }
- labels.push([(a[0]+b[0])/2,(a[1]+b[1])/2,dx,dy,e.l/10,len,size])
+ labels.push([(a[0]+b[0])/2,(a[1]+b[1])/2,dx,dy,marker(e)+String(e.l/10),len,size])
  }
  }
  c.textAlign='center';c.textBaseline='middle'
