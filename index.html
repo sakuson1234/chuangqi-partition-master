@@ -81,7 +81,7 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 @media print{#actions,#empty{display:none}}
 #scan{width:min(460px,95vw);max-height:94dvh;overflow:auto}#scan input{max-width:100%;font-size:16px}#scan input:not([type=checkbox]){width:100%;padding:9px}#scan #pickup{width:55%}#scanInfo{color:#08746a;font-weight:bold;overflow-wrap:anywhere}#recognize,#scanOpen{background:#087d72;color:white}#scan button[hidden]{display:none}
 #overlay{width:96vw;max-width:1600px;height:94vh;max-height:96vh;padding:16px}#overlay[open]{display:flex;flex-direction:column;gap:9px}.mapTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px}.mapTools input{width:auto;vertical-align:middle}.mapTools input[type=range]{width:85px}.mapTools input[type=number]{width:68px;padding:4px}.mapTools button,.mapTools select{font-size:14px;padding:7px;border-radius:7px}.mapTools select{background:white;color:#18334a}#exportMap{background:#087d72;color:white}#mapNote{margin:0;font-size:13px}#mapArea{flex:1;min-height:230px;display:grid;place-items:center;background:#dce5e9;overflow:auto}#mapCanvas{display:block;max-width:100%;max-height:100%;touch-action:none;cursor:crosshair;background:white;box-shadow:0 1px 7px #1233}#mapArea{grid-template: minmax(0,1fr) / minmax(0,1fr)}#overlay button[hidden],#forgetAI[hidden],#openMap[hidden]{display:none}#scan #learnAI{width:auto}#learnStatus{font-size:12px;color:#087d72}</style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V23.1</small></header>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V23.2</small></header>
 <dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
@@ -908,8 +908,14 @@ function refineTrace(trace,w,h,pixels){
  if(score>=quality){quality=score;first=from;last=i}
  }
  if(quality<len*.53)return null
- if(first<=lo-.32*len)first=lo
- if(last>=hi+.32*len)last=hi
+ if(first<=lo-.32*len){
+ while(first>0&&ink(first-1,pos)>.28&&first>lo-.65*len)first--
+ if(first<=lo-.64*len)first=lo
+ }
+ if(last>=hi+.32*len){
+ while(last<(hor?w:h)-1&&ink(last+1,pos)>.28&&last<hi+.65*len)last++
+ if(last>=hi+.64*len)last=hi
+ }
  const forward=hor?X>=x:Y>=y
  return [forward?first:last,forward?last:first].flatMap(u=>hor?[u*1000/w,pos*1000/h]:[pos*1000/w,u*1000/h])
  })
