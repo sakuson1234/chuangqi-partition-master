@@ -80,8 +80,32 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 }
 @media print{#actions,#empty{display:none}}
 #scan{width:min(460px,95vw);max-height:94dvh;overflow:auto}#scan input{max-width:100%;font-size:16px}#scan input:not([type=checkbox]){width:100%;padding:9px}#scan #pickup{width:55%}#scanInfo{color:#08746a;font-weight:bold;overflow-wrap:anywhere}#recognize,#scanOpen{background:#087d72;color:white}#scan button[hidden]{display:none}
-#overlay{width:96vw;max-width:1600px;height:94vh;max-height:96vh;padding:16px}#overlay[open]{display:flex;flex-direction:column;gap:9px}.mapTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px}.mapTools input{width:auto;vertical-align:middle}.mapTools input[type=range]{width:85px}.mapTools input[type=number]{width:68px;padding:4px}.mapTools button,.mapTools select{font-size:14px;padding:7px;border-radius:7px}.mapTools select{background:white;color:#18334a}#exportMap{background:#087d72;color:white}#mapNote{margin:0;font-size:13px}#mapArea{flex:1;min-height:230px;display:grid;place-items:center;background:#dce5e9;overflow:auto}#mapCanvas{display:block;max-width:100%;max-height:100%;touch-action:none;cursor:crosshair;background:white;box-shadow:0 1px 7px #1233}#mapArea{grid-template: minmax(0,1fr) / minmax(0,1fr)}#overlay button[hidden],#forgetAI[hidden],#openMap[hidden]{display:none}#scan #learnAI{width:auto}#learnStatus{font-size:12px;color:#087d72}#scan [hidden]{display:none!important}</style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V24</small></header>
+#overlay{width:96vw;max-width:1600px;height:94vh;max-height:96vh;padding:16px}#overlay[open]{display:flex;flex-direction:column;gap:9px}.mapTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px}.mapTools input{width:auto;vertical-align:middle}.mapTools input[type=range]{width:85px}.mapTools input[type=number]{width:68px;padding:4px}.mapTools button,.mapTools select{font-size:14px;padding:7px;border-radius:7px}.mapTools select{background:white;color:#18334a}#exportMap{background:#087d72;color:white}#mapNote{margin:0;font-size:13px}#mapArea{flex:1;min-height:230px;display:grid;place-items:center;background:#dce5e9;overflow:auto}#mapCanvas{display:block;max-width:100%;max-height:100%;touch-action:none;cursor:crosshair;background:white;box-shadow:0 1px 7px #1233}#mapArea{grid-template: minmax(0,1fr) / minmax(0,1fr)}#overlay button[hidden],#forgetAI[hidden],#openMap[hidden]{display:none}#scan #learnAI{width:auto}#learnStatus{font-size:12px;color:#087d72}#scan [hidden]{display:none!important}@media screen{
+header{padding:6px 14px}header button{padding:7px 12px}
+main{grid-template-columns:minmax(0,1fr) clamp(320px,24vw,396px);margin:8px;gap:8px;height:calc(100dvh - 70px);min-height:540px}
+#drawing{min-width:0;min-height:0}#drawing>section,#drawing>footer{padding:7px 12px}
+#controls{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(124px,1.1fr) minmax(138px,1fr);gap:8px}
+#controls section{padding:8px 10px}
+#actions button,#materials button{padding:6px 8px;font-size:14px}
+#actions section{gap:5px}#actions small:empty{display:none}
+#rail,#cards,#materials{min-height:0}#cards{flex:1}.card svg{max-height:136px}
+#materials td,#materials th{padding:6px 9px;font-size:14px}
+#materials section{position:sticky;top:0;background:white}#materials #billTitle{width:auto;font-size:14px}
+#tips{padding:5px 10px;font-size:12px}
+}
+html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,html.phone #pickup,html.phone #retrieve,html.phone #addScan,html.phone #scan hr{display:none!important}
+.phone #scan{position:static;max-height:none;margin:24px auto;width:min(92vw,460px);padding:22px;box-shadow:0 6px 22px #17314912}
+.phone #scan section{padding:0;gap:10px}.phone #scan button{font-size:16px;padding:12px}
+.phone #signinAI,.phone #recognize{width:100%;background:#087d72;color:white}
+.phone #scan #signoutAI{font-size:13px;padding:6px 9px;order:2}
+.phone #scan #photo{border:1px dashed #70a9a5;background:#eff9f7;padding:16px 10px}
+.phone #scan #photo::file-selector-button{padding:10px;border:0;border-radius:6px;background:#d3efea;color:#075e53;font-weight:bold}
+.phone #scanInfo{overflow-wrap:anywhere;margin:12px 0 0}
+.phone #scanInfo strong{display:block;font-size:42px;letter-spacing:7px}
+.phone #scanPin{margin-top:18px}
+.phone #scan:not(.signed) .uploadOnly,.phone #scan.signed #loginHelp{display:none}
+</style>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V25</small></header>
 <dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
@@ -98,12 +122,12 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 <p id="mapNote">請核對套繪位置。舊線遮罩依 AI 定位，可用還原底圖補回誤擦的牆線。下載前請先確認尺寸。</p>
 <div id="mapArea"><canvas id="mapCanvas"></canvas></div>
 </dialog><dialog id="scan"><section><strong>AI 屏風辨識</strong><button id="scanClose">關閉</button></section>
-<p>首次使用請登入。一般權限每日 10 次，進階權限不限每日次數。取圖不計次。</p>
+<p id="loginHelp">首次使用請登入。一般權限每日 10 次，進階權限不限每日次數。取圖不計次。</p>
 <input id="scanPin" type="password" inputmode="text" autocapitalize="off" spellcheck="false" maxlength="10" placeholder="AI 密碼（英文區分大小寫）"><section><button id="signinAI">登入並記住</button><button id="signoutAI" hidden>登出此瀏覽器</button><small id="accessAI" role="status"></small></section>
-<p><input type="file" id="photo" accept="image/*"></p>
-<label><input type="checkbox" id="relay"> 產生手機接續碼（保留 24 小時）</label>
-<p><button id="recognize">上傳至 OpenAI 辨識</button></p>
-<p><label><input type="checkbox" id="learnAI" checked> 核對後按「儲存」供同組 AI 參考</label><br><small>只記錄尺寸與接法，保留最近 60 筆。手機接續會在雲端暫存原圖 24 小時，同密碼組可用代碼取圖。電腦底圖保存在此瀏覽器。</small></p><hr><p>電腦接續 · 請使用與手機相同的密碼組別</p>
+<p class="uploadOnly"><input type="file" id="photo" accept="image/*"></p>
+<label class="deskOnly"><input type="checkbox" id="relay"> 產生手機接續碼（保留 24 小時）</label>
+<p class="uploadOnly"><button id="recognize">上傳至 OpenAI 辨識</button></p>
+<small hidden id="phoneTip" class="uploadOnly">圖片將送至 OpenAI 辨識，雲端保留 24 小時。請在電腦使用同組密碼取圖。</small><p class="deskOnly"><label><input type="checkbox" id="learnAI" checked> 核對後按「儲存」供同組 AI 參考</label><br><small>只記錄尺寸與接法，保留最近 60 筆。手機接續會在雲端暫存原圖 24 小時，同密碼組可用代碼取圖。電腦底圖保存在此瀏覽器。</small></p><hr><p class="deskOnly">電腦接續 · 請使用與手機相同的密碼組別</p>
 <input id="pickup" inputmode="numeric" maxlength="4" placeholder="四位數代碼"><button id="retrieve">取圖</button>
 <p id="scanInfo" role="status"></p><button id="addScan" hidden>加入工作站並核對尺寸</button>
 </dialog>
@@ -123,7 +147,7 @@ main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);width:auto;m
 <small id="notice"></small></form></div>
 <div id="tips">方向鍵 移動或延伸　·　Shift＋方向鍵 選接點　·　Ctrl＋方向鍵 刪除</div></article>
 <article id="rail"><section><b>已儲存工作站</b><small id="groupCount"></small></section><small id="storageWarning" hidden>瀏覽器無法寫入，這次變更只保留在此頁。</small><div id="cards"></div></article>
-<article id="materials"><section><b id="billTitle">拆料明細</b><span id="summary"></span><button id="csv">匯出 CSV</button></section>
+<article id="materials"><section><b id="billTitle">拆料明細</b><span id="summary"></span><button id="csv" title="用 Excel 開啟拆料清單，含品項、長度、數量及單位">匯出 CSV</button></section>
 <table><thead><tr><th>品項</th><th>長度（cm）</th><th>數量</th></tr></thead><tbody id="rows"></tbody></table><div id="breakdown" style="padding:12px;color:#426279;line-height:1.9;background:#f4f8fa"></div></article>
 </div></main>
 
@@ -564,7 +588,7 @@ function draw(msg){
  el('breakdown').textContent='連接條　一字接縫 '+straight+' ＋ 接轉柱 '+attached+' ＝ '+(straight+attached)+' 條。飾條　屏風尾端 '+ends+' ＋ 轉柱空面 '+faces+' ＝ '+(ends+faces)+' 條。';
  if(msg)el('status').textContent=msg;
 }
-document.addEventListener('keydown',e=>{if(el('overlay').open||el('scan').open||el('removeDialog').open)return;if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!el('quantity').open&&e.target?.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)el('undo').onclick();return}let d=keys.indexOf(e.key);if(boxing&&e.key==='Escape'){stopBox();draw('已結束複製');return}if(selected&&e.key==='Escape'){e.preventDefault();cancelPanel();return}if(el("quantity").open||d<0||e.altKey||e.metaKey)return;e.preventDefault();if(!e.repeat)direction(d,e)});
+document.addEventListener('keydown',e=>{if(document.documentElement.classList.contains('phone')||el('overlay').open||el('scan').open||el('removeDialog').open)return;if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!el('quantity').open&&e.target?.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)el('undo').onclick();return}let d=keys.indexOf(e.key);if(boxing&&e.key==='Escape'){stopBox();draw('已結束複製');return}if(selected&&e.key==='Escape'){e.preventDefault();cancelPanel();return}if(el("quantity").open||d<0||e.altKey||e.metaKey)return;e.preventDefault();if(!e.repeat)direction(d,e)});
 let ignoreClick=false,backup=null,boxing=false,chosen=[],anchor=null,drag=null;
 function checkpoint(){backup=[...(backup||[]).slice(-49),structuredClone({parts,cursor,editing})]}
 function stopBox(){finishDrag();boxing=false;chosen=[];anchor=null;drag=null}
@@ -766,9 +790,20 @@ function previewAt(e){
 el('csv').onclick=()=>{if(!commitPanel())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff品項,長度(cm),數量,單位\r\n'+bill.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));a.download='屏風拆料.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>draw()).observe(el('surface'));
 showCards();window.onresize=()=>{showCards();draw()};draw('新增屏風預設 70 cm，點數字即可改尺寸');
-const scanBox=el('scan'),info=el('scanInfo'),mobileUI=matchMedia('(pointer:coarse) and (max-width:730px), (pointer:coarse) and (max-height:550px)')
-el('relay').checked=mobileUI.matches
+const scanBox=el('scan'),info=el('scanInfo'),phone=/iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)||navigator.userAgentData?.mobile===true||matchMedia('(pointer:coarse) and (max-width:730px), (pointer:coarse) and (max-height:550px)').matches
+el('relay').checked=phone
+if(phone){
+ document.documentElement.classList.add('phone')
+ document.querySelector('main').inert=true
+ el('phoneTip').hidden=false
+ el('recognize').textContent='上傳圖片並取得代碼'
+ el('recognize').disabled=true
+ el('photo').onchange=()=>{info.textContent='';el('recognize').disabled=!el('photo').files.length}
+ scanBox.querySelector('strong').textContent='手機傳圖'
+ scanBox.oncancel=e=>e.preventDefault()
+}
 function sessionUI(data){
+ if(phone)scanBox.classList.toggle('signed',!!data.logged)
  el('signoutAI').hidden=!data.logged
  el('scanPin').hidden=el('signinAI').hidden=!!data.logged
  el('accessAI').textContent=data.logged?(data.unlimited?'已記住此瀏覽器 · 每日不限次':'已登入 · 每日 10 次'):'尚未登入'
@@ -790,10 +825,10 @@ async function sessionAI(action='session',login=false){
 el('signinAI').onclick=()=>sessionAI('session',true)
 el('scanPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('signinAI').click()}}
 el('signoutAI').onclick=()=>sessionAI('logout')
-function openScan(){scanBox.showModal();if(localStorage.cqDevice)sessionAI();else sessionUI({})}
+function openScan(){if(phone)scanBox.show();else scanBox.showModal();if(localStorage.cqDevice)sessionAI();else sessionUI({})}
 el('scanOpen').onclick=openScan
 el('scanClose').onclick=()=>scanBox.close()
-if(mobileUI.matches)openScan()
+if(phone)openScan()
 let resultAI
 async function photoData(){
  const f=el('photo').files[0]
@@ -804,24 +839,35 @@ async function photoData(){
  return c.toDataURL('image/jpeg',.9)
 }
 async function requestAI(get){
+ if(phone&&(get||!scanBox.classList.contains('signed')))return
+ if(phone){el('photo').disabled=true;el('signoutAI').disabled=true}
  const code=el('pickup').value.trim()
  if(get&&!/^\d{4}$/.test(code)){info.textContent='請輸入四位數';return}
  el('addScan').hidden=true;el('recognize').disabled=el('retrieve').disabled=true
  info.textContent=get?'取圖中…':'正在辨識，請稍候…'
  try{
  const device=localStorage.cqDevice||(localStorage.cqDevice=crypto.randomUUID())
- const data=get?{code}:{image:await photoData(),background:true,mobile:el('relay').checked}
+ const data=get?{code}:{image:await photoData(),background:true,mobile:phone||el('relay').checked}
  const resp=await fetch('https://chuangqi-partition-ai.sakuson1234.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,device,pin:el('scanPin').value})})
  const res=await resp.json()
  if(resp.status===401)sessionUI({})
  if(!resp.ok)throw Error(res.error||'服務暫時無法使用')
- el('scanPin').value='';sessionAI()
+ el('scanPin').value=''
+ if(phone){
+ if(!/^\d{4}$/.test(res.code))throw Error('未取得接續碼，請再試一次')
+ el('photo').value=''
+ const digits=document.createElement('strong');digits.textContent=res.code
+ info.replaceChildren('電腦接續碼',digits,'請於 24 小時內在電腦輸入此代碼。')
+ return
+ }
+ sessionAI()
  if(res.code){info.textContent='接續碼　'+res.code+'　請於 24 小時內在電腦取圖';return}
  aiPhoto=res.image||data.image;resultAI=res.stations
  info.textContent='已參考 '+(res.examples||0)+' 筆同組案例。辨識到 '+resultAI.length+' 款。加入後會自動儲存目前圖面，請逐張核對。 '+res.notes
  el('addScan').hidden=false
  }catch(e){info.textContent=e.message}
- finally{el('recognize').disabled=el('retrieve').disabled=false}
+ finally{el('recognize').disabled=phone&&!el('photo').files.length;el('retrieve').disabled=phone
+ if(phone){el('photo').disabled=false;el('signoutAI').disabled=false}}
 }
 el('recognize').onclick=()=>requestAI(false)
 el('retrieve').onclick=()=>requestAI(true)
