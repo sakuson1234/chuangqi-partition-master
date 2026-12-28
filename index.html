@@ -693,7 +693,7 @@ function previewAt(e){
 el('csv').onclick=()=>{if(!commitPanel())return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff品項,長度(cm),數量,單位\r\n'+bill.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'}));a.download='屏風拆料.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>draw()).observe(el('surface'));
 showCards();window.onresize=()=>{showCards();draw()};draw('新增屏風預設 70 cm，點數字即可改尺寸');
-const scanBox=el('scan'),info=el('scanInfo'),mobileUI=matchMedia('(max-width:730px), (pointer:coarse) and (max-height:550px)')
+const scanBox=el('scan'),info=el('scanInfo'),mobileUI=matchMedia('(pointer:coarse) and (max-width:730px), (pointer:coarse) and (max-height:550px)')
 el('relay').checked=mobileUI.matches
 el('scanOpen').onclick=()=>scanBox.showModal()
 el('scanClose').onclick=()=>scanBox.close()
