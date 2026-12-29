@@ -105,7 +105,7 @@ html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,
 .phone #scanPin{margin-top:18px}
 .phone #scan:not(.signed) .uploadOnly,.phone #scan.signed #loginHelp{display:none}
 .card .changeQty,#planTitle button{font-size:14px;font-weight:700;color:#06685f;background:#e4f6f3;border:1px solid #a5d9d3;border-radius:8px;padding:5px 10px}.card .changeQty:hover{background:#c6eee7}@media print{.card .changeQty,#planTitle button{display:inline;border:0}}</style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V28</small></header>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V29</small></header>
 <dialog id="sourceDialog" style="width:min(96vw,1400px)"><section><strong>辨識位置</strong><label><input style="width:auto" type="checkbox" id="sourceOnly"> 只看原圖</label><button onclick="this.closest('dialog').close()">關閉</button></section><p id="sourceMsg"></p><canvas id="sourceCanvas" style="width:100%"></canvas></dialog><dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
@@ -127,7 +127,7 @@ html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,
 <p class="uploadOnly"><input type="file" id="photo" accept="image/*"></p>
 <label class="deskOnly"><input type="checkbox" id="relay"> 產生手機接續碼（保留 24 小時）</label>
 <p class="uploadOnly"><button id="recognize">上傳至 OpenAI 辨識</button></p>
-<small hidden id="phoneTip" class="uploadOnly">圖片將送至 OpenAI 辨識，雲端保留 24 小時。請在電腦使用同組密碼取圖。</small><p class="deskOnly"><label><input type="checkbox" id="learnAI" checked> 核對後按「儲存」供同組 AI 參考</label><br><small>只記錄尺寸與接法，保留最近 60 筆。手機接續會在雲端暫存原圖 24 小時，同密碼組可用代碼取圖。電腦底圖保存在此瀏覽器。</small></p><hr><p class="deskOnly">電腦接續 · 請使用與手機相同的密碼組別</p>
+<small hidden id="phoneTip" class="uploadOnly">圖片將送至 OpenAI 辨識，取圖保留 24 小時。電腦端啟用學習並儲存後，原圖會留在同組案例庫。請在電腦使用同組密碼取圖。</small><p class="deskOnly"><label><input type="checkbox" id="learnAI" checked> 核對後按「儲存」供同組 AI 參考</label><br><small>儲存或確認組數時，原圖、初判、修正圖與組數會存入同組案例庫，保留最近 60 筆，供日後送交 AI 參考。手機接續會在雲端暫存原圖 24 小時，同密碼組可用代碼取圖。電腦底圖保存在此瀏覽器。</small></p><hr><p class="deskOnly">電腦接續 · 請使用與手機相同的密碼組別</p>
 <input id="pickup" inputmode="numeric" maxlength="4" placeholder="四位數代碼"><button id="retrieve">取圖</button>
 <div id="regionTools" hidden><small>拖曳框選辨識區，紅橘線為已標尺寸，藍線為推估或暫填。</small> <button id="allArea">全圖</button></div><canvas hidden id="scanPreview" style="width:100%;height:auto;touch-action:none;cursor:crosshair"></canvas><p id="scanInfo" role="status"></p><button id="addScan" hidden>加入工作站並核對尺寸</button>
 </dialog>
@@ -561,7 +561,7 @@ function finishSave(qty){
  writeStation(index,qty);
  if(fresh)resetDraft();
  showCards();draw('已儲存工作站 '+(index+1)+' × '+qty+' 組'+(fresh?'，可開始下一個工作站':'，可繼續編輯'));
- el('cards').children[index].scrollIntoView({block:'nearest'});if(!fresh&&!held(saved[index])&&!saved[index].edges.some(uncertain))feedback(saved[index])
+ el('cards').children[index].scrollIntoView({block:'nearest'});if(!fresh&&!held(saved[index]))feedback(saved[index])
 }
 let qtyIndex=-1
 function askQty(i=-1){
@@ -586,7 +586,7 @@ el('quantityForm').onsubmit=e=>{
  const i=qtyIndex,qty=Number(el('qty').value),scroll=el('cards').scrollTop
  qtyIndex=-1;el('quantity').close()
  saved[i].qty=qty;persist();showCards();el('cards').scrollTop=scroll
- draw('工作站 '+(i+1)+' 已改為 '+qty+' 組，拆料已更新');return
+ draw('工作站 '+(i+1)+' 已改為 '+qty+' 組，拆料已更新');if(!held(saved[i]))feedback(saved[i]);return
  }
  if(!parts.length)return;
  el('quantity').close();finishSave(Number(el('qty').value))
@@ -665,7 +665,7 @@ function draw(msg){
  const m=saved[editing]?.paper
  el('openMap').hidden=!m?.trace?.length
  el('forgetAI').hidden=!m?.confirmed
- el('learnStatus').textContent=held(saved[editing])?'待核封閉框，暫不拆料':parts.some(uncertain)?'點選尺寸即可修改':m?.confirmed?'已同步學習案例':m?.learn?'核對後按儲存，供同組 AI 參考':''
+ el('learnStatus').textContent=held(saved[editing])?'待核封閉框，暫不拆料':m?.paired?'已同步圖面校正 × '+m.syncedQty+' 組':parts.some(uncertain)?'點選尺寸即可修改':m?.confirmed?'已同步學習案例':m?.learn?'核對後按儲存，供同組 AI 參考':''
  el('editQty').hidden=editing<0;el('saveStation').textContent=editing<0?'儲存此工作站':'儲存';
  el('billTitle').textContent=saved.length?'拆料合計'+(parts.length?'（含目前畫布 × '+(editing<0?1:saved[editing].qty)+' 組）':'（已儲存）'):'拆料明細';
  const counts=new Map(),unverified=new Set();
@@ -1111,7 +1111,7 @@ el('addScan').onclick=async()=>{
  parts=draft.parts;cursor=draft.cursor;writeStation(saved.length,draft.qty)
  const s=saved.at(-1),station=draft.station
  const trace=station.edges.map(e=>[e.x1,e.y1,e.x2,e.y2])
- s.paper={id,originalTrace:trace,ticket:station.ticket,learn:!!station.ticket&&el('learnAI').checked,trace:aiPhoto&&trace.flat().every(Number.isFinite)?trace:[],initial:{points:s.points,edges:s.edges}}
+ s.paper={id,initialQty:draft.qty,originalTrace:trace,ticket:station.ticket,learn:!!station.ticket&&el('learnAI').checked,trace:aiPhoto&&trace.flat().every(Number.isFinite)?trace:[],initial:{points:s.points,edges:s.edges}}
  }
  combinePlans(index);persist();aiPhoto=null
  resetDraft();showCards();scanBox.close();el('cards').children[index].click()
@@ -1133,18 +1133,34 @@ function imageStore(id,value){
  })
 }
 const photoCache=new Map()
-async function feedback(s,forget=false){
+const pendingLessons=new Map()
+function feedback(s,forget=false){
+ const id=s.paper?.ticket
+ if(!id)return
+ const task=(pendingLessons.get(id)||Promise.resolve()).then(()=>sendLesson(s,forget))
+ pendingLessons.set(id,task)
+ return task.finally(()=>{if(pendingLessons.get(id)===task)pendingLessons.delete(id)})
+}
+async function sendLesson(s,forget){
  const m=s.paper;if(!m?.ticket||(!forget&&!m.learn))return
- const plan={edges:s.edges.map(({a,b,d,l})=>({a,b,d,l:l/10})),noPost:s.points.flatMap((p,i)=>p.join==null?[]:[i])}
+ const shape=s=>({edges:s.edges.map(({a,b,d,l})=>({a,b,d,l:l/10})),noPost:s.points.flatMap((p,i)=>p.join==null?[]:[i])})
+ const plan={...shape(s),qty:s.qty}
  const note=el('learnStatus')
  note.textContent='正在同步核對結果…'
  try{
- const res=await fetch('https://chuangqi-partition-ai.sakuson1234.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:m.ticket,device:localStorage.cqDevice,plan,forget})})
+ const source=forget?undefined:(photoCache.get(m.id)||await imageStore(m.id))?.image
+ if(!forget&&!source)throw Error('找不到原圖，請重新匯入。')
+ const before=forget?undefined:[m,...(m.copies||[])].map(p=>({...shape(p.initial),qty:p.initialQty||1,trace:p.originalTrace||[]}))
+ 
+ const res=await fetch('https://chuangqi-partition-ai.sakuson1234.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:m.ticket,device:localStorage.cqDevice,plan,forget,source,before})})
  if(!res.ok)throw Error((await res.json()).error)
+ const data=await res.json()
+ if(!forget&&(!data.paired||data.qty!==plan.qty))throw Error('未確認原圖同步，請稍後再儲存。')
+ m.paired=!forget;m.syncedQty=plan.qty
  if(forget){m.learn=false;delete m.ticket;el('forgetAI').hidden=true}
  m.confirmed=!forget;if(saved[editing]?.paper===m)el('forgetAI').hidden=forget;persist()
- note.textContent=forget?'已刪除這筆學習案例':'已記住核對結果，供同組下次辨識參考'
- }catch(e){note.textContent='圖面仍在本機，案例同步失敗。'+e.message}
+ note.textContent=forget?'已刪除這筆學習案例':'已同步原圖、初判與修正圖 × '+plan.qty+' 組'
+ }catch(e){m.paired=false;persist();note.textContent='圖面仍在本機，案例同步失敗。'+e.message}
 }
 el('forgetAI').onclick=()=>feedback(saved[editing],true)
 function refineTrace(trace,w,h,pixels){
