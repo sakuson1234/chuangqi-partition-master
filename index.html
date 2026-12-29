@@ -105,7 +105,7 @@ html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,
 .phone #scanPin{margin-top:18px}
 .phone #scan:not(.signed) .uploadOnly,.phone #scan.signed #loginHelp{display:none}
 .card .changeQty,#planTitle button{font-size:14px;font-weight:700;color:#06685f;background:#e4f6f3;border:1px solid #a5d9d3;border-radius:8px;padding:5px 10px}.card .changeQty:hover{background:#c6eee7}@media print{.card .changeQty,#planTitle button{display:inline;border:0}}</style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V30</small></header>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V30.1</small></header>
 <dialog id="sourceDialog" style="width:min(96vw,1400px)"><section><strong>已儲存屏風位置</strong><label><input style="width:auto" type="checkbox" id="sourceOnly"> 只看原圖</label><button onclick="this.closest('dialog').close()">關閉</button></section><p id="sourceMsg"></p><canvas id="sourceCanvas" style="width:100%"></canvas></dialog><dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
@@ -401,6 +401,15 @@ function closedBox(s){
 function held(s){return !!s?.paper&&!s.paper.confirmed&&!s.paper.acceptBox&&closedBox(s)}
 function uncertain(p){return !!p.basis&&p.basis!=='marked'}
 
+async function sameDrawing(id,image){
+ const ids=new Set([id])
+ for(const key of new Set(saved.map(s=>s.paper?.id).filter(Boolean))){
+ if(key===id)continue
+ const other=(photoCache.get(key)||await imageStore(key))?.image
+ if(other===image)ids.add(key)
+ }
+ return saved.filter(s=>ids.has(s.paper?.id))
+}
 function positioned(stations,w,h){
  const out=[]
  for(const s of stations){
@@ -423,7 +432,7 @@ async function sourceView(s){
  const data=photoCache.get(s.paper.id)||await imageStore(s.paper.id),img=new Image()
  img.src=data.image;await img.decode()
  const w=canvas.width=img.naturalWidth,h=canvas.height=img.naturalHeight
- const all=saved.filter(r=>r.paper?.id===s.paper.id),placements=positioned(all,w,h)
+ const all=await sameDrawing(s.paper.id,data.image),placements=positioned(all,w,h)
  canvas.hidden=false
  const redraw=()=>{
  c.drawImage(img,0,0)
@@ -1186,6 +1195,14 @@ async function sendLesson(s,forget){
  try{
  const source=forget?undefined:(photoCache.get(m.id)||await imageStore(m.id))?.image
  if(!forget&&!source)throw Error('找不到原圖，請重新匯入。')
+ if(source){
+ const img=new Image();img.src=source;await img.decode()
+ const w=img.naturalWidth,h=img.naturalHeight
+ plan.locations=positioned([s],w,h).map(r=>r.edges.map(e=>[e.a,e.b].flatMap(i=>{
+ const [x,y]=transformMap(r.points[i],r.paper.fit)
+ return [Math.round(x*1000/w),Math.round(y*1000/h)]
+ })))
+ }
  const before=forget?undefined:[m,...(m.copies||[])].map(p=>({...shape(p.initial),qty:p.initialQty||1,trace:p.originalTrace||[]}))
  
  const res=await fetch('https://chuangqi-partition-ai.sakuson1234.workers.dev/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket:m.ticket,device:localStorage.cqDevice,plan,forget,source,before})})
@@ -1356,7 +1373,7 @@ el('openMap').onclick=async()=>{
  photoImg=new Image();photoImg.src=data.image;await photoImg.decode()
  mc.width=photoImg.naturalWidth;mc.height=photoImg.naturalHeight
  makePaper()
- const stations=positioned(saved.filter(s=>s.paper?.id===id),mc.width,mc.height)
+ const stations=positioned(await sameDrawing(id,data.image),mc.width,mc.height)
  activeMap={id,stations,mask:data.mask??7,ink:data.ink??60,strokes:data.strokes||[],image:data.image}
  const menu=el('whichPlan');menu.replaceChildren()
  for(const s of stations){
