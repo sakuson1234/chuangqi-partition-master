@@ -104,8 +104,8 @@ html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,
 .phone #scanInfo strong{display:block;font-size:42px;letter-spacing:7px}
 .phone #scanPin{margin-top:18px}
 .phone #scan:not(.signed) .uploadOnly,.phone #scan.signed #loginHelp{display:none}
-</style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V27</small></header>
+.card .changeQty,#planTitle button{font-size:14px;font-weight:700;color:#06685f;background:#e4f6f3;border:1px solid #a5d9d3;border-radius:8px;padding:5px 10px}.card .changeQty:hover{background:#c6eee7}@media print{.card .changeQty,#planTitle button{display:inline;border:0}}</style>
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V28</small></header>
 <dialog id="sourceDialog" style="width:min(96vw,1400px)"><section><strong>辨識位置</strong><label><input style="width:auto" type="checkbox" id="sourceOnly"> 只看原圖</label><button onclick="this.closest('dialog').close()">關閉</button></section><p id="sourceMsg"></p><canvas id="sourceCanvas" style="width:100%"></canvas></dialog><dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
@@ -400,7 +400,7 @@ function closedBox(s){
 }
 function held(s){return !!s?.paper&&!s.paper.confirmed&&!s.paper.acceptBox&&closedBox(s)}
 function uncertain(p){return !!p.basis&&p.basis!=='marked'}
-function marker(p){return p.basis==='unknown'?'?':uncertain(p)?'≈':''}
+
 async function sourceView(s){
  const dialog=el('sourceDialog'),canvas=el('sourceCanvas'),c=canvas.getContext('2d')
  const msg=el('sourceMsg');msg.textContent='載入底圖中…';canvas.hidden=true;dialog.showModal()
@@ -489,7 +489,7 @@ function showCards(){
    const a=s.points[e.a],b=s.points[e.b];
    const u=px(a),v=py(a),r=px(b),t=py(b);
    used.push([(u+r)/2,(v+t)/2,Math.abs(u-r)/2+1.5,Math.abs(v-t)/2+1.5]);
-   tags.push([(u+r)/2,(v+t)/2,marker(e)+String(e.l/10),e.d%2===0]);
+   tags.push([(u+r)/2,(v+t)/2,String(e.l/10),e.d%2===0]);
    return '<line x1="'+u+'" y1="'+v+'" x2="'+r+'" y2="'+t+'"/>'
   }).join('');
   const labels=tags.map(([cx,cy,n,vertical])=>{
@@ -507,8 +507,9 @@ function showCards(){
    const [a,b,rx,ry,f]=best;used.push([a,b,rx,ry]);
    return '<text x="'+a+'" y="'+b+'" font-size="'+f+'">'+n+'</text>'
   }).join('');
-  card.innerHTML='<div><strong style="font-size:13px">工作站 '+(i+1)+'</strong><b>× '+s.qty+' 組</b></div><svg viewBox="0 0 '+width+' '+height+'" style="aspect-ratio:'+width+'/'+height+'"><g stroke="#1d485e" stroke-linecap="square" stroke-width="'+Math.max(1.4,24*k)+'">'+lines+'</g><g text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" fill="#183d55">'+labels+'</g></svg><div><button>編輯</button><button>移除</button></div>';
-  const [open,remove]=card.querySelectorAll('button');
+  card.innerHTML='<div><strong style="font-size:13px">工作站 '+(i+1)+'</strong><button type="button" class="changeQty" title="點選修改組數">× '+s.qty+' 組</button></div><svg viewBox="0 0 '+width+' '+height+'" style="aspect-ratio:'+width+'/'+height+'"><g stroke="#1d485e" stroke-linecap="square" stroke-width="'+Math.max(1.4,24*k)+'">'+lines+'</g><g text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" fill="#183d55">'+labels+'</g></svg><div><button>編輯</button><button>移除</button></div>';
+  const [qtyButton,open,remove]=card.querySelectorAll('button');
+  qtyButton.onclick=e=>{e.stopPropagation();askQty(i)};
   if(s.paper?.trace?.length){
  const source=document.createElement('button');source.textContent='查看原圖位置';source.onclick=e=>{e.stopPropagation();sourceView(s)};card.append(source)
  }
@@ -562,7 +563,14 @@ function finishSave(qty){
  showCards();draw('已儲存工作站 '+(index+1)+' × '+qty+' 組'+(fresh?'，可開始下一個工作站':'，可繼續編輯'));
  el('cards').children[index].scrollIntoView({block:'nearest'});if(!fresh&&!held(saved[index])&&!saved[index].edges.some(uncertain))feedback(saved[index])
 }
-function askQty(){
+let qtyIndex=-1
+function askQty(i=-1){
+ qtyIndex=i
+ if(i>=0){
+ el('stationName').textContent='修改工作站 '+(i+1)+' 組數'
+ el('qty').value=saved[i].qty
+ el('quantity').showModal();el('qty').focus();el('qty').select();return
+ }
  el('stationName').textContent='工作站 '+(editing<0?saved.length+1:editing+1);
  el('qty').value=editing<0?1:saved[editing].qty;
  el('quantity').showModal();el('qty').select()
@@ -573,7 +581,14 @@ el('saveStation').onclick=()=>{
  if(editing<0)askQty();else finishSave(saved[editing].qty)
 };
 el('quantityForm').onsubmit=e=>{
- e.preventDefault();if(!parts.length||!el('qty').reportValidity())return;
+ e.preventDefault();if(!el('qty').reportValidity())return;
+ if(qtyIndex>=0){
+ const i=qtyIndex,qty=Number(el('qty').value),scroll=el('cards').scrollTop
+ qtyIndex=-1;el('quantity').close()
+ saved[i].qty=qty;persist();showCards();el('cards').scrollTop=scroll
+ draw('工作站 '+(i+1)+' 已改為 '+qty+' 組，拆料已更新');return
+ }
+ if(!parts.length)return;
  el('quantity').close();finishSave(Number(el('qty').value))
 };
 function draw(msg){
@@ -586,10 +601,10 @@ function draw(msg){
    shape+='<rect x="'+(n.x-15)+'" y="'+(n.y-15)+'" width="30" height="30" fill="#b5dcd4"/>'
   }
  }
- for(const {a:from,d,l,index,basis} of physical(parts)){
+ for(const {a:from,d,l,index} of physical(parts)){
   const [a,b]=dirs[d],x=from.x+a*radius(from),y=from.y+b*radius(from);
   shape+='<g data-part="'+index+'" transform="translate('+x+' '+y+') rotate('+((d-1)*90)+')"><title>'+l/10+' cm</title><path d="M0 0H'+l+'" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke"/><rect y="-15" width="'+l+'" height="30"/><path d="M30 -15v30 M'+(l-30)+' -15v30"/></g>';
-  labels.push([x+a*l/2,y+b*l/2,l/10,b,index,marker({basis})]);
+  labels.push([x+a*l/2,y+b*l/2,l/10,b,index]);
   
  }
  const svg=el('plan'),w=svg.clientWidth||800,height=svg.clientHeight||400;
@@ -601,8 +616,8 @@ function draw(msg){
  const font=Math.max(8,Math.min(10,w/106,height/43));
  const occupied=labels.map(([cx,cy,n,v])=>[cx/scale,cy/scale,v?3:n*5/scale+2,v?n*5/scale+2:3]);
  occupied.push([x/scale,y/scale,8,8]);
- function dimension([cx,cy,n,v,i,prefix]){
-  const digits=prefix.length+String(n).length;
+ function dimension([cx,cy,n,v,i]){
+  const digits=String(n).length;
   for(let f=Math.min(font,Math.max(8,n*10/scale/(digits*.6+.6)));f>=7.9;f-=1){
    const rx=digits*f*.30+1,ry=f*.51+1;
    for(const side of [-1,1])for(const offset of [0,.2,-.2]){
@@ -610,7 +625,7 @@ function draw(msg){
     const a=cx/scale+(v?side*(rx+5):along),b=cy/scale+(v?along:side*(ry+5));
     if(occupied.some(([u,z,r,t])=>Math.abs(a-u)<rx+r&&Math.abs(b-z)<ry+t))continue;
     occupied.push([a,b,rx,ry]);
-    return '<text data-part="'+i+'" x="'+a*scale+'" y="'+b*scale+'" text-anchor="middle" dominant-baseline="central" fill="'+(prefix?'#be4900':'#183d55')+'" font-size="'+f*scale+'">'+prefix+n+'</text>'
+    return '<text data-part="'+i+'" x="'+a*scale+'" y="'+b*scale+'" text-anchor="middle" dominant-baseline="central" fill="#183d55" font-size="'+f*scale+'">'+n+'</text>'
    }
   }
   return ''
@@ -629,7 +644,8 @@ function draw(msg){
   if(hit){edit(+hit.dataset.part);return}
   const n=points[e.target.dataset.node];if(n){cursor=n;draw('已選取'+locationText())}
  };
- el('planTitle').textContent=editing<0?'平面配置圖':'編輯工作站 '+(editing+1)+' × '+saved[editing].qty+' 組';
+ el('planTitle').textContent=editing<0?'平面配置圖':'編輯工作站 '+(editing+1)+' '
+ if(editing>=0){const q=document.createElement('button');q.title='點選修改組數';q.textContent='× '+saved[editing].qty+' 組';q.onclick=()=>askQty(editing);el('planTitle').append(q)}
  el('undo').disabled=!backup;
  svg.classList.toggle('boxing',boxing);
  el('merge').hidden=!mergeTarget();el('white').disabled=!parts.length||boxing;
@@ -649,7 +665,7 @@ function draw(msg){
  const m=saved[editing]?.paper
  el('openMap').hidden=!m?.trace?.length
  el('forgetAI').hidden=!m?.confirmed
- el('learnStatus').textContent=held(saved[editing])?'待核封閉框，暫不拆料':parts.some(uncertain)?'≈ 推估，? 暫填。請點尺寸核對，確認後才供學習。':m?.confirmed?'已同步學習案例':m?.learn?'核對後按儲存，供同組 AI 參考':''
+ el('learnStatus').textContent=held(saved[editing])?'待核封閉框，暫不拆料':parts.some(uncertain)?'點選尺寸即可修改':m?.confirmed?'已同步學習案例':m?.learn?'核對後按儲存，供同組 AI 參考':''
  el('editQty').hidden=editing<0;el('saveStation').textContent=editing<0?'儲存此工作站':'儲存';
  el('billTitle').textContent=saved.length?'拆料合計'+(parts.length?'（含目前畫布 × '+(editing<0?1:saved[editing].qty)+' 組）':'（已儲存）'):'拆料明細';
  const counts=new Map(),unverified=new Set();
@@ -684,7 +700,7 @@ function draw(msg){
  el('breakdown').textContent='連接條　一字接縫 '+straight+' ＋ 接轉柱 '+attached+' ＝ '+(straight+attached)+' 條。飾條　屏風尾端 '+ends+' ＋ 轉柱空面 '+faces+' ＝ '+(ends+faces)+' 條。';
  if(msg)el('status').textContent=msg;
 }
-document.addEventListener('keydown',e=>{if(el('sourceDialog').open||document.documentElement.classList.contains('phone')||el('overlay').open||el('scan').open||el('removeDialog').open)return;if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!el('quantity').open&&e.target?.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)el('undo').onclick();return}let d=keys.indexOf(e.key);if(boxing&&e.key==='Escape'){stopBox();draw('已結束複製');return}if(selected&&e.key==='Escape'){e.preventDefault();cancelPanel();return}if(el("quantity").open||d<0||e.altKey||e.metaKey)return;e.preventDefault();if(!e.repeat)direction(d,e)});
+document.addEventListener('keydown',e=>{if(el('quantity').open||el('sourceDialog').open||document.documentElement.classList.contains('phone')||el('overlay').open||el('scan').open||el('removeDialog').open)return;if(e.ctrlKey&&e.key.toLowerCase()==='z'&&!el('quantity').open&&e.target?.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)el('undo').onclick();return}let d=keys.indexOf(e.key);if(boxing&&e.key==='Escape'){stopBox();draw('已結束複製');return}if(selected&&e.key==='Escape'){e.preventDefault();cancelPanel();return}if(el("quantity").open||d<0||e.altKey||e.metaKey)return;e.preventDefault();if(!e.repeat)direction(d,e)});
 let ignoreClick=false,backup=null,boxing=false,chosen=[],anchor=null,drag=null;
 function checkpoint(){backup=[...(backup||[]).slice(-49),structuredClone({parts,cursor,editing})]}
 function stopBox(){finishDrag();boxing=false;chosen=[];anchor=null;drag=null}
@@ -1053,7 +1069,7 @@ async function requestAI(get){
  }
  previewPhoto(resultAI)
  const estimated=resultAI.flatMap(s=>s.edges).filter(uncertain).length
- info.textContent=modelInfo+(estimated?'藍線 '+estimated+' 段待核，≈ 為推估，?70 為無比例時暫填。':'')+'已參考 '+(res.examples||0)+' 筆同組案例。辨識到 '+resultAI.length+' 個位置。同款將合計組數，請先核對線條。 '+res.notes
+ info.textContent=modelInfo+(estimated?'藍線 '+estimated+' 段待核，無法判斷的尺寸預設 70 公分。':'')+'已參考 '+(res.examples||0)+' 筆同組案例。辨識到 '+resultAI.length+' 個位置。同款將合計組數，請先核對線條。 '+res.notes
  el('addScan').hidden=false
  }catch(e){info.textContent=e.message}
  finally{el('recognize').disabled=phone&&!el('photo').files.length;el('retrieve').disabled=phone
@@ -1072,7 +1088,7 @@ el('addScan').onclick=async()=>{
  for(const side of [a+'_'+d,b+'_'+((d+2)%4)]){
  if(sides.has(side))throw Error()
  sides.add(side)}
- return {a:point(a),b:point(b),l:Math.round(l*10),d,basis}
+ return {a:point(a),b:point(b),l:basis==='unknown'||!Number.isFinite(l)||l<7?700:Math.round(l*10),d,basis}
  })
  for(const id of station.noPost||[]){
  const n=map.get(id);if(!n)throw Error()
@@ -1245,7 +1261,7 @@ function paintMap(){
  const x=a[0]+f*dx,y=a[1]+f*dy
  path([[x-dy*size/2,y+dx*size/2],[x+dy*size/2,y-dx*size/2]],'#093e59',1.4)
  }
- labels.push([(a[0]+b[0])/2,(a[1]+b[1])/2,dx,dy,marker(e)+String(e.l/10),len,size])
+ labels.push([(a[0]+b[0])/2,(a[1]+b[1])/2,dx,dy,String(e.l/10),len,size])
  }
  }
  c.textAlign='center';c.textBaseline='middle'
