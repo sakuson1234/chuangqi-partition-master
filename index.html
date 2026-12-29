@@ -105,8 +105,8 @@ html.phone main,html.phone #scanOpen,html.phone #scanClose,html.phone .deskOnly,
 .phone #scanPin{margin-top:18px}
 .phone #scan:not(.signed) .uploadOnly,.phone #scan.signed #loginHelp{display:none}
 .card .changeQty,#planTitle button{font-size:14px;font-weight:700;color:#06685f;background:#e4f6f3;border:1px solid #a5d9d3;border-radius:8px;padding:5px 10px}.card .changeQty:hover{background:#c6eee7}@media print{.card .changeQty,#planTitle button{display:inline;border:0}}</style>
-<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V29</small></header>
-<dialog id="sourceDialog" style="width:min(96vw,1400px)"><section><strong>辨識位置</strong><label><input style="width:auto" type="checkbox" id="sourceOnly"> 只看原圖</label><button onclick="this.closest('dialog').close()">關閉</button></section><p id="sourceMsg"></p><canvas id="sourceCanvas" style="width:100%"></canvas></dialog><dialog id="overlay">
+<header><div><small>創奇企業</small>　<strong>屏風拆料大師</strong></div><button id="scanOpen">AI 辨識 / 手機取圖</button><small>V30</small></header>
+<dialog id="sourceDialog" style="width:min(96vw,1400px)"><section><strong>已儲存屏風位置</strong><label><input style="width:auto" type="checkbox" id="sourceOnly"> 只看原圖</label><button onclick="this.closest('dialog').close()">關閉</button></section><p id="sourceMsg"></p><canvas id="sourceCanvas" style="width:100%"></canvas></dialog><dialog id="overlay">
 <section><strong>建築底圖套繪</strong><button id="exitMap">關閉</button></section>
 <div class="mapTools">
 <select id="whichPlan" aria-label="工作站"></select>
@@ -401,6 +401,21 @@ function closedBox(s){
 function held(s){return !!s?.paper&&!s.paper.confirmed&&!s.paper.acceptBox&&closedBox(s)}
 function uncertain(p){return !!p.basis&&p.basis!=='marked'}
 
+function positioned(stations,w,h){
+ const out=[]
+ for(const s of stations){
+ const places=[s.paper,...(s.paper.copies||[])].filter(p=>p.trace?.length)
+ for(const [j,p] of places.slice(0,s.qty).entries()){
+ if(!p.fit){
+ p.fit=fitPhoto(p.initial||s,p.trace,w,h)
+ p.reset={...p.fit}
+ }
+ if(p.shift){for(const f of [p.fit,p.reset])if(f){f.u+=p.shift[0];f.v+=p.shift[1]}delete p.shift}
+ out.push(j?{...s,paper:p,owner:s,sequence:j+1}:s)
+ }
+ }
+ return out
+}
 async function sourceView(s){
  const dialog=el('sourceDialog'),canvas=el('sourceCanvas'),c=canvas.getContext('2d')
  const msg=el('sourceMsg');msg.textContent='載入底圖中…';canvas.hidden=true;dialog.showModal()
@@ -408,17 +423,38 @@ async function sourceView(s){
  const data=photoCache.get(s.paper.id)||await imageStore(s.paper.id),img=new Image()
  img.src=data.image;await img.decode()
  const w=canvas.width=img.naturalWidth,h=canvas.height=img.naturalHeight
+ const all=saved.filter(r=>r.paper?.id===s.paper.id),placements=positioned(all,w,h)
  canvas.hidden=false
  const redraw=()=>{
  c.drawImage(img,0,0)
  if(el('sourceOnly').checked)return
- for(const p of [s.paper,...(s.paper.copies||[])])for(const [x,y,X,Y] of p.originalTrace||p.trace){
- c.beginPath();c.moveTo(w*x/1000,h*y/1000);c.lineTo(w*X/1000,h*Y/1000)
- c.lineWidth=Math.max(3,w/310);c.strokeStyle='#0076f3d9';c.stroke()
+ for(const item of placements){
+ const fit=item.paper.fit
+ c.strokeStyle='#0076f3e8';c.lineWidth=Math.max(3,w/340);c.lineCap='round'
+ for(const e of item.edges){
+ c.beginPath();c.moveTo(...transformMap(item.points[e.a],fit));c.lineTo(...transformMap(item.points[e.b],fit));c.stroke()
  }
  }
+ }
+ let grab=null
+ const xy=e=>{const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*w/r.width,(e.clientY-r.top)*h/r.height]}
+ canvas.style.touchAction='none';canvas.style.cursor='move'
+ canvas.onpointerdown=e=>{
+ if(el('sourceOnly').checked||e.button!==0)return
+ const [x,y]=xy(e)
+ let min=w*.035
+ for(const item of placements)for(const edge of item.edges){
+ const fit=item.paper.fit,[a,b]=transformMap(item.points[edge.a],fit),[u,v]=transformMap(item.points[edge.b],fit)
+ const dx=u-a,dy=v-b,t=Math.min(1,Math.max(0,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)))
+ const dist=Math.hypot(x-a-t*dx,y-b-t*dy)
+ if(dist<min){min=dist;grab={fit,x:x-fit.x,y:y-fit.y}}
+ }
+ if(grab)canvas.setPointerCapture(e.pointerId)
+ }
+ canvas.onpointermove=e=>{if(grab){const [x,y]=xy(e);grab.fit.x=x-grab.x;grab.fit.y=y-grab.y;redraw()}}
+ canvas.onlostpointercapture=()=>{if(grab){grab=null;persist()}}
  el('sourceOnly').checked=false;el('sourceOnly').onchange=redraw;redraw()
- msg.textContent='藍線為辨識時的位置，請和原圖比對。'+(held(s)?'此封閉框暫不計入拆料。':'')
+ msg.textContent='藍線為目前儲存的屏風，共標示 '+placements.length+' 組。拖動藍線可調整位置。'+(placements.length<all.reduce((n,r)=>n+r.qty,0)?'部分組數缺少原圖位置。':'')
  }catch{msg.textContent='此瀏覽器找不到舊底圖，請重新上傳原圖。'}
 }
 function planKey(s){
@@ -1213,13 +1249,13 @@ function refineTrace(trace,w,h,pixels){
  })
  return lines.map((l,i)=>l||trace[i])
 }
-function fitPhoto(station,trace){
+function fitPhoto(station,trace,w,h){
  const edges=station.edges,all=edges.flatMap((e,i)=>[[station.points[e.a],trace[i].slice(0,2)],[station.points[e.b],trace[i].slice(2)]])
  const mean=f=>all.reduce((n,a)=>n+f(a),0)/all.length
- const u=mean(([p])=>p.x),v=mean(([p])=>p.y),x=mean(([,p])=>p[0]*mc.width/1000),y=mean(([,p])=>p[1]*mc.height/1000)
+ const u=mean(([p])=>p.x),v=mean(([p])=>p.y),x=mean(([,p])=>p[0]*w/1000),y=mean(([,p])=>p[1]*h/1000)
  let dot=0,cross=0,d=0
  for(const [p,[a,b]] of all){
- const i=p.x-u,j=p.y-v,X=a*mc.width/1000-x,Y=b*mc.height/1000-y
+ const i=p.x-u,j=p.y-v,X=a*w/1000-x,Y=b*h/1000-y
  dot+=i*X+j*Y;cross+=i*Y-j*X;d+=i*i+j*j
  }
  return {x,y,u,v,k:Math.hypot(dot,cross)/d||.1,angle:Math.atan2(cross,dot)*180/Math.PI,ratio:100,dx:0,dy:0}
@@ -1320,19 +1356,16 @@ el('openMap').onclick=async()=>{
  photoImg=new Image();photoImg.src=data.image;await photoImg.decode()
  mc.width=photoImg.naturalWidth;mc.height=photoImg.naturalHeight
  makePaper()
- const stations=saved.filter(s=>s.paper?.id===id).flatMap(s=>[s,...(s.paper.copies||[]).map((paper,j)=>({...s,paper,owner:s,sequence:j+2}))])
+ const stations=positioned(saved.filter(s=>s.paper?.id===id),mc.width,mc.height)
  activeMap={id,stations,mask:data.mask??7,ink:data.ink??60,strokes:data.strokes||[],image:data.image}
  const menu=el('whichPlan');menu.replaceChildren()
  for(const s of stations){
  const paper=s.paper
- if(!paper.fit){
  if(!paper.refined){
  const pix=basePaper.getContext('2d').getImageData(0,0,mc.width,mc.height).data
  paper.trace=refineTrace(paper.trace,mc.width,mc.height,pix)
  paper.refined=true
  }
- paper.fit=fitPhoto(paper.initial||s,paper.trace);paper.reset={...paper.fit}}
- if(paper.shift){for(const f of [paper.fit,paper.reset])if(f){f.u+=paper.shift[0];f.v+=paper.shift[1]}delete paper.shift}
  menu.add(new Option('工作站 '+(saved.indexOf(s.owner||s)+1)+(s.owner?' · 位置 '+s.sequence:''),menu.length))
  }
  menu.value=String(stations.indexOf(saved[idx]));undoList=[];el('compareMap').checked=false;el('exportMap').disabled=false;el('mapMode').value='move'
